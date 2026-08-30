@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>ViPDFTranslate — Thiết kế giao diện</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#1A2440;
+    --ink-soft:#5B6472;
+    --paper:#EEF1EF;
+    --paper-raised:#FFFFFF;
+    --line:#D9DED9;
+    --seal:#B33A2E;
+    --jade:#2B6459;
+    --jade-soft:#E4EEEA;
+    --seal-soft:#F6E4E1;
+    --radius:10px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Be Vietnam Pro', sans-serif;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  .display{ font-family:'Space Grotesk', sans-serif; letter-spacing:-0.01em; }
+  .mono{ font-family:'IBM Plex Mono', monospace; }
+
+  /* ===== Shell ===== */
+  .app{
+    max-width:1180px;
+    margin:0 auto;
+    padding:28px 24px 80px;
+  }
+  .topbar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding-bottom:22px;
+    border-bottom:1px solid var(--line);
+    margin-bottom:28px;
+  }
+  .brand{ display:flex; align-items:center; gap:12px; }
+  .brand-mark{
+    width:38px; height:38px; border-radius:9px;
+    background:var(--ink);
+    display:flex; align-items:center; justify-content:center;
+    position:relative; overflow:hidden;
+    flex-shrink:0;
+  }
+  .brand-mark::after{
+    content:"";
+    position:absolute; left:50%; top:0; bottom:0; width:1px;
+    background:rgba(255,255,255,.35);
+  }
+  .brand-mark span{
+    font-family:'Space Grotesk', sans-serif; font-weight:700; font-size:14px; color:#fff;
+    z-index:1;
+  }
+  .brand-mark span:first-child{ margin-right:9px; opacity:.55; }
+  .brand-text .name{ font-family:'Space Grotesk', sans-serif; font-weight:700; font-size:17px; }
+  .brand-text .tag{ font-size:12px; color:var(--ink-soft); margin-top:1px; }
+
+  .topnav{ display:flex; gap:4px; background:var(--paper-raised); padding:4px; border-radius:10px; border:1px solid var(--line); }
+  .topnav button{
+    font-family:'Be Vietnam Pro', sans-serif;
+    font-size:13.5px; font-weight:600;
+    color:var(--ink-soft);
+    background:none; border:none; cursor:pointer;
+    padding:9px 16px; border-radius:7px;
+    transition:background .15s ease, color .15s ease;
+    display:flex; align-items:center; gap:7px;
+  }
+  .topnav button .num{
+    font-family:'IBM Plex Mono', monospace; font-size:10.5px;
+    opacity:.55;
+  }
+  .topnav button.active{ background:var(--ink); color:#fff; }
+  .topnav button.active .num{ opacity:.7; }
+  .topnav button:not(.active):hover{ background:var(--jade-soft); color:var(--jade); }
+
+  .icon-btn{
+    width:38px; height:38px; border-radius:9px;
+    border:1px solid var(--line); background:var(--paper-raised);
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+    color:var(--ink-soft);
+  }
+  .icon-btn:hover{ border-color:var(--ink); color:var(--ink); }
+
+  .view{ display:none; animation:fade .35s ease; }
+  .view.active{ display:block; }
+  @keyframes fade{ from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);} }
+
+  h1.page-title{ font-family:'Space Grotesk', sans-serif; font-size:26px; font-weight:600; margin-bottom:4px; }
+  p.page-sub{ color:var(--ink-soft); font-size:14.5px; margin-bottom:28px; }
+
+  /* ===== Card ===== */
+  .card{
+    background:var(--paper-raised);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+  }
+
+  /* ===== SEAM MOTIF ===== */
+  .seam-wrap{ position:relative; }
+  .seam-line{
+    position:absolute; top:0; bottom:0; left:50%;
+    width:1px; background:repeating-linear-gradient(180deg, var(--line) 0 6px, transparent 6px 12px);
+    z-index:2;
+  }
+  .seam-tag{
+    position:absolute; top:-11px; left:50%; transform:translateX(-50%);
+    background:var(--paper); padding:0 10px;
+    font-family:'IBM Plex Mono', monospace; font-size:10px; color:var(--ink-soft);
+    letter-spacing:.06em; z-index:3;
+  }
+
+  /* ===== Upload view ===== */
+  .drop{
+    display:grid; grid-template-columns:1fr 1fr;
+    min-height:220px;
+    border-radius:var(--radius);
+    overflow:hidden;
+    border:1.5px dashed #B9C0BA;
+    position:relative;
+  }
+  .drop-side{ padding:34px 30px; display:flex; flex-direction:column; justify-content:center; gap:8px; }
+  .drop-side.left{ background:linear-gradient(180deg, #F7F8F6, #EEF1EF); }
+  .drop-side.right{ background:linear-gradient(180deg, #F1F5F3, #E7EFEB); }
+  .drop-eyebrow{ font-family:'IBM Plex Mono', monospace; font-size:10.5px; letter-spacing:.08em; color:var(--ink-soft); text-transform:uppercase; }
+  .drop-lang{ font-family:'Space Grotesk', sans-serif; font-size:21px; font-weight:600; }
+  .drop-hint{ font-size:13px; color:var(--ink-soft); max-width:220px; }
+  .drop-cta{
+    position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    background:var(--ink); color:#fff; border-radius:999px;
+    padding:11px 20px; font-size:13px; font-weight:600;
+    display:flex; align-items:center; gap:8px; box-shadow:0 6px 18px rgba(26,36,64,.22);
+    white-space:nowrap; z-index:4; cursor:pointer;
+  }
+
+  .config-grid{ display:grid; grid-template-columns:1.3fr 1fr; gap:20px; margin-top:22px; }
+  .field-group{ margin-bottom:20px; }
+  .field-label{ font-size:12.5px; font-weight:600; color:var(--ink-soft); margin-bottom:9px; display:flex; align-items:center; gap:6px; }
+  .chip-row{ display:flex; flex-wrap:wrap; gap:8px; }
+  .chip{
+    padding:9px 15px; border-radius:8px; border:1px solid var(--line); background:var(--paper-raised);
+    font-size:13px; font-weight:600; cursor:pointer; color:var(--ink-soft);
+    transition:all .12s ease;
+  }
+  .chip.selected{ border-color:var(--jade); background:var(--jade-soft); color:var(--jade); }
+  .chip.locked{ border-color:var(--line); background:#F4F4F1; color:var(--ink-soft); cursor:default; display:flex; align-items:center; gap:6px; }
+
+  .side-card{ padding:20px; }
+  .side-card .field-label{ margin-bottom:12px; }
+  .glossary-drop{
+    border:1px dashed var(--line); border-radius:8px; padding:16px;
+    display:flex; align-items:center; gap:12px; font-size:12.5px; color:var(--ink-soft);
+    background:#FAFAF8;
+  }
+  .glossary-drop b{ color:var(--ink); }
+
+  .primary-btn{
+    background:var(--ink); color:#fff; border:none; border-radius:8px;
+    padding:13px 22px; font-size:14px; font-weight:700; font-family:'Be Vietnam Pro',sans-serif;
+    cursor:pointer; display:inline-flex; align-items:center; gap:9px;
+  }
+  .primary-btn:hover{ background:#0F1730; }
+  .ghost-btn{
+    background:none; border:1px solid var(--line); color:var(--ink); border-radius:8px;
+    padding:12px 20px; font-size:13.5px; font-weight:600; cursor:pointer;
+  }
+
+  .run-row{ display:flex; align-items:center; justify-content:space-between; margin-top:26px; padding-top:22px; border-top:1px solid var(--line); }
+  .cost-note{ font-size:12.5px; color:var(--ink-soft); }
+  .cost-note .mono{ color:var(--ink); }
+
+  /* ===== Processing view ===== */
+  .pipeline{ display:flex; flex-direction:column; border-radius:var(--radius); overflow:hidden; border:1px solid var(--line); }
+  .step{ display:flex; align-items:center; gap:16px; padding:18px 20px; border-bottom:1px solid var(--line); background:var(--paper-raised); }
+  .step:last-child{ border-bottom:none; }
+  .step-num{
+    width:30px; height:30px; border-radius:50%; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+    font-family:'IBM Plex Mono', monospace; font-size:12px; font-weight:500;
+    border:1.5px solid var(--line); color:var(--ink-soft);
+  }
+  .step.done .step-num{ background:var(--jade); border-color:var(--jade); color:#fff; }
+  .step.active .step-num{ border-color:var(--ink); color:var(--ink); }
+  .step-body{ flex:1; }
+  .step-title{ font-weight:600; font-size:14.5px; }
+  .step-desc{ font-size:12.5px; color:var(--ink-soft); margin-top:2px; }
+  .step-status{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--ink-soft); }
+  .step.done .step-status{ color:var(--jade); }
+  .step-bar-track{ width:110px; height:5px; background:#EDEFEC; border-radius:99px; overflow:hidden; }
+  .step-bar-fill{ height:100%; background:var(--ink); border-radius:99px; }
+
+  .proc-summary{ display:flex; gap:22px; margin-top:22px; }
+  .proc-stat{ flex:1; background:var(--paper-raised); border:1px solid var(--line); border-radius:var(--radius); padding:16px 18px; }
+  .proc-stat .k{ font-family:'IBM Plex Mono', monospace; font-size:22px; font-weight:500; }
+  .proc-stat .l{ font-size:12px; color:var(--ink-soft); margin-top:3px; }
+
+  .overall-track{ height:8px; background:#E4E7E2; border-radius:99px; overflow:hidden; margin:20px 0 8px; }
+  .overall-fill{ height:100%; width:64%; background:linear-gradient(90deg, var(--ink), var(--jade)); border-radius:99px; }
+  .overall-label{ display:flex; justify-content:space-between; font-size:12.5px; color:var(--ink-soft); }
+
+  /* ===== Results view ===== */
+  .result-hero{ display:grid; grid-template-columns:1fr 1fr; gap:0; border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; margin-bottom:24px; }
+  .doc-panel{ position:relative; padding:26px; background:var(--paper-raised); min-height:250px; }
+  .doc-panel.right{ background:#FAFCFB; border-left:1px dashed var(--line); }
+  .doc-panel-label{ font-family:'IBM Plex Mono', monospace; font-size:10px; text-transform:uppercase; letter-spacing:.07em; color:var(--ink-soft); margin-bottom:14px; }
+  .fake-lines{ display:flex; flex-direction:column; gap:8px; }
+  .fake-line{ height:8px; border-radius:3px; background:#E7E9E5; }
+  .doc-panel.right .fake-line{ background:var(--jade-soft); }
+
+  .stamp{
+    position:absolute; top:24px; right:24px;
+    width:74px; height:74px; border-radius:50%;
+    border:2.5px solid var(--seal); color:var(--seal);
+    display:flex; align-items:center; justify-content:center; text-align:center;
+    transform:rotate(-14deg);
+    font-family:'Space Grotesk', sans-serif; font-weight:700; font-size:10.5px; line-height:1.15;
+    box-shadow:0 0 0 3px var(--seal-soft) inset;
+  }
+
+  .result-actions{ display:flex; gap:14px; margin-bottom:26px; }
+  .download-card{
+    flex:1; border:1px solid var(--line); border-radius:var(--radius); padding:18px 20px;
+    display:flex; align-items:center; justify-content:space-between; background:var(--paper-raised);
+  }
+  .download-card .dl-name{ font-weight:700; font-size:14.5px; }
+  .download-card .dl-desc{ font-size:12px; color:var(--ink-soft); margin-top:2px; }
+  .dl-btn{ width:38px; height:38px; border-radius:8px; background:var(--ink); color:#fff; display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; }
+
+  .terms-note{
+    display:flex; align-items:center; justify-content:space-between;
+    background:var(--jade-soft); border-radius:var(--radius); padding:15px 20px; font-size:13px; color:var(--jade);
+  }
+  .terms-note b{ font-family:'IBM Plex Mono', monospace; }
+
+  /* ===== Glossary view ===== */
+  .glossary-toolbar{ display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+  .search-box{
+    display:flex; align-items:center; gap:8px; background:var(--paper-raised); border:1px solid var(--line);
+    border-radius:8px; padding:9px 13px; font-size:13px; color:var(--ink-soft); width:260px;
+  }
+  .toolbar-actions{ display:flex; gap:10px; }
+
+  .ledger{ border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; }
+  .ledger-head, .ledger-row{
+    display:grid; grid-template-columns:1fr 22px 1fr 1.1fr 70px;
+    align-items:center;
+  }
+  .ledger-head{ background:#F5F6F3; padding:12px 20px; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft); font-weight:600; }
+  .ledger-row{ padding:15px 20px; border-top:1px solid var(--line); background:var(--paper-raised); font-size:13.5px; }
+  .ledger-row .seam-dot{ width:5px; height:5px; border-radius:50%; background:var(--line); justify-self:center; }
+  .ledger-row .src{ font-weight:600; }
+  .ledger-row .tgt{ color:var(--jade); font-weight:600; }
+  .ledger-row .note{ color:var(--ink-soft); font-size:12.5px; }
+  .tag-pill{ font-family:'IBM Plex Mono', monospace; font-size:10.5px; background:var(--paper); border:1px solid var(--line); border-radius:5px; padding:3px 8px; justify-self:start; color:var(--ink-soft); }
+
+  footer.notes{ margin-top:56px; padding-top:20px; border-top:1px solid var(--line); font-size:12px; color:var(--ink-soft); display:flex; justify-content:space-between; }
+
+  @media (max-width:760px){
+    .topnav{ overflow-x:auto; }
+    .drop{ grid-template-columns:1fr; }
+    .config-grid{ grid-template-columns:1fr; }
+    .result-hero{ grid-template-columns:1fr; }
+    .ledger-head, .ledger-row{ grid-template-columns:1fr 1fr; row-gap:4px; }
+    .ledger-head span:nth-child(2), .ledger-row .seam-dot, .ledger-head span:nth-child(5), .ledger-row .tag-pill{ display:none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark"><span>EN</span><span>VI</span></div>
+      <div class="brand-text">
+        <div class="name display">ViPDFTranslate</div>
+        <div class="tag">Dịch PDF · Giữ nguyên bố cục</div>
+      </div>
+    </div>
+    <div class="topnav">
+      <button class="active" onclick="showView('upload', this)"><span class="num">01</span> Tải lên</button>
+      <button onclick="showView('processing', this)"><span class="num">02</span> Đang xử lý</button>
+      <button onclick="showView('result', this)"><span class="num">03</span> Kết quả</button>
+      <button onclick="showView('glossary', this)"><span class="num">04</span> Thuật ngữ</button>
+    </div>
+    <div class="icon-btn" title="Cài đặt">⚙</div>
+  </div>
+
+  <!-- ============ VIEW 1: UPLOAD ============ -->
+  <div class="view active" id="view-upload">
+    <h1 class="page-title">Tải tài liệu lên</h1>
+    <p class="page-sub">Hỗ trợ PDF có lớp văn bản (text layer). Tối đa 50MB mỗi file.</p>
+
+    <div class="drop">
+      <div class="seam-tag">SẼ THÀNH</div>
+      <div class="drop-side left">
+        <div class="drop-eyebrow">Ngôn ngữ gốc</div>
+        <div class="drop-lang">English / 中文</div>
+        <div class="drop-hint">Kéo thả file PDF vào đây, hoặc bấm để chọn từ máy tính.</div>
+      </div>
+      <div class="drop-side right">
+        <div class="drop-eyebrow">Kết quả</div>
+        <div class="drop-lang">Tiếng&nbsp;Việt</div>
+        <div class="drop-hint">Bố cục, bảng biểu và hình ảnh được giữ nguyên vị trí gốc.</div>
+      </div>
+      <div class="drop-cta">⬆ Chọn file PDF</div>
+    </div>
+
+    <div class="config-grid">
+      <div>
+        <div class="field-group">
+          <div class="field-label">Ngôn ngữ nguồn</div>
+          <div class="chip-row">
+            <div class="chip selected">🇬🇧 English</div>
+            <div class="chip">🇨🇳 Chinese</div>
+            <div class="chip locked">🇻🇳 Tiếng Việt — mặc định đích 🔒</div>
+          </div>
+        </div>
+        <div class="field-group">
+          <div class="field-label">Dịch vụ dịch thuật</div>
+          <div class="chip-row">
+            <div class="chip selected">Google</div>
+            <div class="chip">DeepL</div>
+            <div class="chip">OpenAI-compatible</div>
+            <div class="chip">Ollama (local)</div>
+          </div>
+        </div>
+        <div class="field-group" style="margin-bottom:0;">
+          <div class="field-label">Phạm vi trang</div>
+          <div class="chip-row">
+            <div class="chip selected">Toàn bộ tài liệu</div>
+            <div class="chip">Chọn trang cụ thể</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card side-card">
+        <div class="field-label">Bảng thuật ngữ (tuỳ chọn)</div>
+        <div class="glossary-drop">
+          📋 <span><b>legal_terms.csv</b> đã tải lên · 48 thuật ngữ. Ưu tiên áp dụng trong bản dịch.</span>
+        </div>
+        <div style="height:16px"></div>
+        <div class="field-label">Định dạng xuất</div>
+        <div class="chip-row">
+          <div class="chip selected">Mono (chỉ tiếng Việt)</div>
+          <div class="chip selected">Dual (song ngữ)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="run-row">
+      <div class="cost-note">Ước tính: <span class="mono">18 trang</span> · <span class="mono">~2 phút</span> · dịch vụ miễn phí</div>
+      <button class="primary-btn" onclick="showView('processing', document.querySelectorAll('.topnav button')[1])">Bắt đầu dịch →</button>
+    </div>
+  </div>
+
+  <!-- ============ VIEW 2: PROCESSING ============ -->
+  <div class="view" id="view-processing">
+    <h1 class="page-title">Đang dịch tài liệu</h1>
+    <p class="page-sub">hop_dong_thue_van_phong.pdf · 18 trang · English → Tiếng Việt</p>
+
+    <div class="pipeline">
+      <div class="step done">
+        <div class="step-num">✓</div>
+        <div class="step-body">
+          <div class="step-title">Phân tích bố cục</div>
+          <div class="step-desc">Nhận diện văn bản, bảng biểu, hình ảnh bằng DocLayout-YOLO</div>
+        </div>
+        <div class="step-status">Xong · 4s</div>
+      </div>
+      <div class="step done">
+        <div class="step-num">✓</div>
+        <div class="step-body">
+          <div class="step-title">Trích xuất văn bản</div>
+          <div class="step-desc">Lấy nội dung và toạ độ từng khối văn bản</div>
+        </div>
+        <div class="step-status">Xong · 2s</div>
+      </div>
+      <div class="step active">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <div class="step-title">Dịch nội dung</div>
+          <div class="step-desc">Trang 12/18 · đã áp dụng 9 thuật ngữ từ bảng glossary</div>
+        </div>
+        <div class="step-bar-track"><div class="step-bar-fill" style="width:66%"></div></div>
+      </div>
+      <div class="step">
+        <div class="step-num">4</div>
+        <div class="step-body">
+          <div class="step-title">Dựng lại PDF</div>
+          <div class="step-desc">Ghép chữ tiếng Việt vào đúng vị trí, nhúng font, xuất mono &amp; dual</div>
+        </div>
+        <div class="step-status">Đang chờ</div>
+      </div>
+    </div>
+
+    <div class="overall-track"><div class="overall-fill"></div></div>
+    <div class="overall-label"><span>64% hoàn tất</span><span class="mono">Còn khoảng 45 giây</span></div>
+
+    <div class="proc-summary">
+      <div class="proc-stat"><div class="k mono">12/18</div><div class="l">Trang đã xử lý</div></div>
+      <div class="proc-stat"><div class="k mono">9</div><div class="l">Thuật ngữ đã áp dụng</div></div>
+      <div class="proc-stat"><div class="k mono">2</div><div class="l">Bảng biểu được giữ nguyên</div></div>
+    </div>
+    <div style="margin-top:22px;"><button class="ghost-btn">Huỷ tiến trình</button></div>
+  </div>
+
+  <!-- ============ VIEW 3: RESULT ============ -->
+  <div class="view" id="view-result">
+    <h1 class="page-title">Hoàn tất bản dịch</h1>
+    <p class="page-sub">hop_dong_thue_van_phong.pdf đã được dịch xong, giữ nguyên bố cục gốc.</p>
+
+    <div class="result-hero">
+      <div class="doc-panel">
+        <div class="doc-panel-label">Bản gốc — English</div>
+        <div class="fake-lines">
+          <div class="fake-line" style="width:70%"></div>
+          <div class="fake-line" style="width:94%"></div>
+          <div class="fake-line" style="width:88%"></div>
+          <div class="fake-line" style="width:60%"></div>
+          <div class="fake-line" style="width:91%"></div>
+          <div class="fake-line" style="width:40%"></div>
+        </div>
+      </div>
+      <div class="doc-panel right">
+        <div class="doc-panel-label">Bản dịch — Tiếng Việt</div>
+        <div class="fake-lines">
+          <div class="fake-line" style="width:76%"></div>
+          <div class="fake-line" style="width:97%"></div>
+          <div class="fake-line" style="width:90%"></div>
+          <div class="fake-line" style="width:66%"></div>
+          <div class="fake-line" style="width:93%"></div>
+          <div class="fake-line" style="width:46%"></div>
+        </div>
+        <div class="stamp">ĐÃ<br>DỊCH</div>
+      </div>
+    </div>
+
+    <div class="result-actions">
+      <div class="download-card">
+        <div><div class="dl-name">hop_dong-mono.pdf</div><div class="dl-desc">Chỉ tiếng Việt · 1.2 MB</div></div>
+        <div class="dl-btn">↓</div>
+      </div>
+      <div class="download-card">
+        <div><div class="dl-name">hop_dong-dual.pdf</div><div class="dl-desc">Song ngữ Anh–Việt · 2.1 MB</div></div>
+        <div class="dl-btn">↓</div>
+      </div>
+    </div>
+
+    <div class="terms-note">
+      <span>Đã áp dụng <b>17</b> thuật ngữ từ bảng glossary một cách nhất quán trong toàn bộ tài liệu.</span>
+      <span style="cursor:pointer; text-decoration:underline;">Xem chi tiết →</span>
+    </div>
+  </div>
+
+  <!-- ============ VIEW 4: GLOSSARY ============ -->
+  <div class="view" id="view-glossary">
+    <h1 class="page-title">Bảng thuật ngữ</h1>
+    <p class="page-sub">Quản lý thuật ngữ để đảm bảo tính nhất quán trong các tài liệu pháp lý &amp; kỹ thuật.</p>
+
+    <div class="glossary-toolbar">
+      <div class="search-box">🔍 Tìm thuật ngữ…</div>
+      <div class="toolbar-actions">
+        <button class="ghost-btn">↥ Nhập CSV</button>
+        <button class="primary-btn">+ Thêm thuật ngữ</button>
+      </div>
+    </div>
+
+    <div class="ledger">
+      <div class="ledger-head">
+        <span>Nguồn</span><span></span><span>Tiếng Việt</span><span>Ghi chú</span><span>Nhãn</span>
+      </div>
+      <div class="ledger-row">
+        <span class="src">Force Majeure</span><span class="seam-dot"></span><span class="tgt">Bất khả kháng</span><span class="note">Điều khoản hợp đồng</span><span class="tag-pill">LEGAL</span>
+      </div>
+      <div class="ledger-row">
+        <span class="src">Liquidated Damages</span><span class="seam-dot"></span><span class="tgt">Bồi thường thiệt hại ước tính trước</span><span class="note">Chương IV</span><span class="tag-pill">LEGAL</span>
+      </div>
+      <div class="ledger-row">
+        <span class="src">Intellectual Property</span><span class="seam-dot"></span><span class="tgt">Sở hữu trí tuệ</span><span class="note">—</span><span class="tag-pill">LEGAL</span>
+      </div>
+      <div class="ledger-row">
+        <span class="src">Confidential Information</span><span class="seam-dot"></span><span class="tgt">Thông tin bảo mật</span><span class="note">—</span><span class="tag-pill">LEGAL</span>
+      </div>
+      <div class="ledger-row">
+        <span class="src">Tolerance Range</span><span class="seam-dot"></span><span class="tgt">Dung sai</span><span class="note">Bản vẽ kỹ thuật</span><span class="tag-pill">TECH</span>
+      </div>
+    </div>
+  </div>
+
+  <footer class="notes">
+    <span>ViPDFTranslate — bản phác thảo giao diện (mockup tĩnh, chưa nối API)</span>
+    <span class="mono">v0.1 · design draft</span>
+  </footer>
+</div>
+
+<script>
+  function showView(id, btn){
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById('view-' + id).classList.add('active');
+    document.querySelectorAll('.topnav button').forEach(b => b.classList.remove('active'));
+    if(btn) btn.classList.add('active');
+  }
+  document.querySelectorAll('.chip:not(.locked)').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const row = chip.parentElement;
+      const multiSelect = row.previousElementSibling.textContent.includes('Định dạng') || row.previousElementSibling.textContent.includes('xuất');
+      if(!multiSelect){
+        row.querySelectorAll('.chip:not(.locked)').forEach(c => c.classList.remove('selected'));
+      }
+      chip.classList.toggle('selected');
+    });
+  });
+</script>
+</body>
+</html>

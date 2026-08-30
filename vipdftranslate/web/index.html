@@ -1,0 +1,2532 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ViPDFTranslate — Dịch PDF giữ nguyên bố cục</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#1A2440;
+    --ink-soft:#5B6472;
+    --paper:#EEF1EF;
+    --paper-raised:#FFFFFF;
+    --line:#D9DED9;
+    --seal:#B33A2E;
+    --jade:#2B6459;
+    --jade-soft:#E4EEEA;
+    --seal-soft:#F6E4E1;
+    --radius:10px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  .display{ font-family:'Space Grotesk', 'Segoe UI', system-ui, sans-serif; letter-spacing:-0.01em; }
+  .mono{ font-family:'IBM Plex Mono', 'Cascadia Mono', ui-monospace, monospace; }
+  @media (prefers-reduced-motion: reduce){
+    *, *::before, *::after{ animation: none !important; transition: none !important; }
+  }
+  button:focus-visible, .chip:focus-visible, .text-input:focus-visible, .drop:focus-visible, .glossary-drop:focus-visible, a:focus-visible, .path-btn:focus-visible{
+    outline: 2px solid var(--jade);
+    outline-offset: 2px;
+  }
+
+  html, body{ overflow-x:hidden; }
+  .app{ max-width:1180px; margin:0 auto; padding:28px 24px 80px; min-width:0; }
+  .app, .view{ max-width:100%; }
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding-bottom:22px; border-bottom:1px solid var(--line); margin-bottom:28px;
+    flex-wrap:wrap; gap:14px;
+  }
+  .brand{ display:flex; align-items:center; gap:12px; }
+  .brand-mark{
+    width:38px; height:38px; border-radius:9px;
+    background:var(--ink);
+    display:flex; align-items:center; justify-content:center;
+    position:relative; overflow:hidden; flex-shrink:0;
+  }
+  .brand-mark::after{
+    content:""; position:absolute; left:50%; top:0; bottom:0; width:1px;
+    background:rgba(255,255,255,.35);
+  }
+  .brand-mark span{
+    font-family:'Space Grotesk', sans-serif; font-weight:700; font-size:14px; color:#fff; z-index:1;
+  }
+  .brand-mark span:first-child{ margin-right:9px; opacity:.55; }
+  .brand-text{ min-width:0; }
+  .brand-text .name{ font-family:'Space Grotesk', sans-serif; font-weight:700; font-size:17px; overflow-wrap:break-word; }
+  .brand-text .tag{ font-size:12px; color:var(--ink-soft); margin-top:1px; overflow-wrap:break-word; }
+
+  .result-empty{
+    background:var(--paper-raised); border:1px dashed var(--line); border-radius:var(--radius);
+    padding:28px 22px; color:var(--ink-soft); font-size:14.5px; line-height:1.55;
+  }
+
+  .view{ display:none; animation:fade .35s ease; }
+  .view.active{ display:block; }
+  @keyframes fade{ from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);} }
+
+  h1.page-title{
+    font-family:'Space Grotesk', sans-serif; font-size:clamp(20px, 3vw, 26px);
+    font-weight:600; margin-bottom:4px; overflow-wrap:break-word;
+  }
+  p.page-sub{ color:var(--ink-soft); font-size:14.5px; margin-bottom:28px; overflow-wrap:break-word; }
+
+  .drop{
+    display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+    align-items:stretch;
+    min-height:200px; border-radius:var(--radius); overflow:hidden;
+    border:1.5px dashed #B9C0BA; position:relative;
+    cursor:pointer; transition:border-color .15s ease, background .15s ease;
+  }
+  .drop.dragover{ border-color:var(--jade); background:#FBFFFD; }
+  .drop-side{
+    padding:28px 22px; display:flex; flex-direction:column; justify-content:center; gap:8px;
+    min-width:0;
+  }
+  .drop-side.left{ background:linear-gradient(180deg, #F7F8F6, #EEF1EF); }
+  .drop-side.right{ background:linear-gradient(180deg, #F1F5F3, #E7EFEB); }
+  .drop-eyebrow{ font-family:'IBM Plex Mono', monospace; font-size:10.5px; letter-spacing:.08em; color:var(--ink-soft); text-transform:uppercase; }
+  .drop-lang{
+    font-family:'Space Grotesk', sans-serif; font-size:clamp(16px, 2.2vw, 21px);
+    font-weight:600; overflow-wrap:anywhere;
+  }
+  .drop-hint{ font-size:13px; color:var(--ink-soft); line-height:1.45; overflow-wrap:anywhere; }
+  .drop-cta{
+    align-self:center; justify-self:center;
+    background:var(--ink); color:#fff; border-radius:999px;
+    padding:10px 16px; font-size:13px; font-weight:600; line-height:1.25;
+    display:flex; align-items:center; justify-content:center; text-align:center;
+    box-shadow:0 6px 18px rgba(26,36,64,.22);
+    z-index:2; pointer-events:none;
+    white-space:nowrap; max-width:11.5em;
+    margin:12px 8px;
+  }
+  .file-list{ margin-top:10px; display:flex; flex-direction:column; gap:6px; }
+  .file-item{
+    background:var(--paper-raised); border:1px solid var(--line); border-radius:8px;
+    padding:8px 12px; font-size:12.5px; display:flex; justify-content:space-between; gap:10px;
+    box-shadow:0 4px 12px rgba(26,36,64,.08); min-width:0;
+  }
+  .file-item .fname{ font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+  .file-item .fsize{ color:var(--ink-soft); font-family:'IBM Plex Mono', monospace; font-size:11px; flex-shrink:0; }
+
+  .field-group{ margin-bottom:20px; }
+  .field-label{ font-size:12.5px; font-weight:600; color:var(--ink-soft); margin-bottom:9px; display:flex; align-items:center; gap:6px; }
+  .chip-row{ display:flex; flex-wrap:wrap; gap:8px; }
+  .chip{
+    padding:9px 15px; border-radius:8px; border:1px solid var(--line); background:var(--paper-raised);
+    font-size:13px; font-weight:600; cursor:pointer; color:var(--ink-soft);
+    transition:all .12s ease; max-width:100%; overflow-wrap:break-word; line-height:1.3;
+    min-height:44px; display:inline-flex; align-items:center;
+  }
+  .chip.selected{ border-color:var(--jade); background:var(--jade-soft); color:var(--jade); }
+  .chip.locked{ border-color:var(--line); background:#F4F4F1; color:var(--ink-soft); cursor:default; display:flex; align-items:center; gap:6px; }
+
+  .glossary-drop{
+    border:1px dashed var(--line); border-radius:8px; padding:16px;
+    display:flex; align-items:center; gap:12px; font-size:12.5px; color:var(--ink-soft);
+    background:#FAFAF8; cursor:pointer; transition:border-color .15s ease;
+    overflow-wrap:anywhere; min-width:0;
+  }
+  .glossary-drop:hover{ border-color:var(--jade); }
+  .glossary-drop b{ color:var(--ink); }
+  .glossary-empty{ color:var(--ink-soft); }
+  .glossary-hint{ font-size:12px; color:var(--ink-soft); margin-top:8px; line-height:1.5; }
+
+  .primary-btn{
+    background:var(--ink); color:#fff; border:none; border-radius:8px;
+    padding:13px 22px; font-size:14px; font-weight:700; font-family:'Be Vietnam Pro',sans-serif;
+    cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:9px;
+    white-space:nowrap; max-width:100%; min-height:44px;
+  }
+  .primary-btn:hover{ background:#0F1730; }
+  .primary-btn:disabled{ opacity:.45; cursor:not-allowed; }
+  .ghost-btn{
+    background:none; border:1px solid var(--line); color:var(--ink); border-radius:8px;
+    padding:12px 20px; font-size:13.5px; font-weight:600; cursor:pointer;
+    min-height:44px;
+  }
+  .ghost-btn:hover{ border-color:var(--ink); }
+  .ghost-btn:disabled{ opacity:.45; cursor:not-allowed; }
+
+  .run-row{ display:flex; align-items:center; justify-content:space-between; margin-top:26px; padding-top:22px; border-top:1px solid var(--line); gap:14px; flex-wrap:wrap; }
+  .cost-note{ font-size:12.5px; color:var(--ink-soft); }
+  .cost-note .mono{ color:var(--ink); }
+
+  .cred-fields{ display:none; margin-top:12px; }
+  .cred-fields.show{ display:block; }
+  .cred-label{
+    font-size:11.5px; font-weight:600; color:var(--ink-soft);
+    margin:0 0 5px;
+  }
+  .text-input{
+    width:100%; padding:10px 13px; border:1px solid var(--line); border-radius:8px;
+    font-family:'IBM Plex Mono', monospace; font-size:12.5px; color:var(--ink);
+    background:var(--paper-raised); margin-bottom:9px;
+  }
+  .text-input:focus{ outline:none; border-color:var(--jade); }
+  .text-input::placeholder{ color:#A8AFB8; }
+  .path-row{ display:flex; gap:8px; margin-bottom:9px; align-items:stretch; }
+  .path-row .text-input{ margin-bottom:0; flex:1; min-width:0; cursor:pointer; }
+  .path-btn{
+    flex-shrink:0; border:1px solid var(--line); background:var(--paper-raised);
+    border-radius:8px; padding:0 12px; font-size:12.5px; font-weight:600;
+    cursor:pointer; color:var(--ink); font-family:'Be Vietnam Pro',sans-serif;
+    min-width:44px; min-height:44px;
+  }
+  .path-btn:hover{ border-color:var(--ink); }
+  .path-btn:disabled{ cursor:wait; opacity:.62; }
+  .path-hint{ font-size:12px; color:var(--ink-soft); line-height:1.45; margin:-2px 0 10px; }
+  .path-hint.err{ color:var(--seal); }
+  .test-row{ display:flex; flex-direction:column; gap:8px; margin-top:6px; }
+  .test-btn{ width:100%; min-height:44px; }
+  .test-status{ font-size:12.5px; line-height:1.45; overflow-wrap:anywhere; }
+  .test-status.ok{ color:var(--jade); }
+  .test-status.err{ color:var(--seal); }
+  .model-picks{ display:flex; flex-wrap:wrap; gap:6px; }
+  .model-list-row{ display:flex; align-items:center; gap:8px; margin:-3px 0 10px; }
+  .model-list-row .ghost-btn{ flex-shrink:0; padding:9px 12px; font-size:12px; }
+
+  .pipeline{ display:flex; flex-direction:column; border-radius:var(--radius); overflow:hidden; border:1px solid var(--line); }
+  .step{ display:flex; align-items:center; gap:16px; padding:18px 20px; border-bottom:1px solid var(--line); background:var(--paper-raised); flex-wrap:wrap; min-width:0; }
+  .step:last-child{ border-bottom:none; }
+  .step-num{
+    width:30px; height:30px; border-radius:50%; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+    font-family:'IBM Plex Mono', monospace; font-size:12px; font-weight:500;
+    border:1.5px solid var(--line); color:var(--ink-soft);
+  }
+  .step.done .step-num{ background:var(--jade); border-color:var(--jade); color:#fff; }
+  .step.active .step-num{ border-color:var(--ink); color:var(--ink); }
+  .step-body{ flex:1 1 140px; min-width:0; }
+  .step-title{ font-weight:600; font-size:14.5px; overflow-wrap:anywhere; }
+  .step-desc{ font-size:12.5px; color:var(--ink-soft); margin-top:2px; overflow-wrap:anywhere; }
+  .step-status{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--ink-soft); flex-shrink:0; }
+  .step.done .step-status{ color:var(--jade); }
+  .step-bar-track{ width:110px; max-width:100%; height:5px; background:#EDEFEC; border-radius:99px; overflow:hidden; flex-shrink:1; opacity:.35; }
+  .step.active .step-bar-track, .step.done .step-bar-track{ opacity:1; }
+  .step-bar-fill{ height:100%; width:0%; background:var(--ink); border-radius:99px; transition:width .3s ease; }
+  .live-now{
+    display:flex; align-items:center; gap:10px; margin:-4px 0 18px;
+    font-size:13.5px; color:var(--ink); flex-wrap:wrap;
+  }
+  .live-now[hidden]{ display:none !important; }
+  .live-dot{
+    width:8px; height:8px; border-radius:50%; background:var(--jade); flex-shrink:0;
+    animation: livepulse 1.2s ease-in-out infinite;
+  }
+  @keyframes livepulse{
+    0%,100%{ opacity:1; transform:scale(1); }
+    50%{ opacity:.35; transform:scale(.85); }
+  }
+  .live-now-text{ flex:1 1 180px; min-width:0; overflow-wrap:anywhere; }
+  .live-elapsed{ color:var(--ink-soft); }
+  .job-pulse{
+    display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px 18px;
+    background:var(--paper-raised); border:1px solid var(--line); border-radius:var(--radius);
+    padding:14px 16px; margin:0 0 18px; font-size:13px;
+  }
+  .pulse-row{ display:flex; gap:10px; min-width:0; align-items:baseline; flex-wrap:wrap; }
+  .pulse-k{ color:var(--ink-soft); flex:0 1 9.5em; min-width:0; overflow-wrap:break-word; }
+  .pulse-v{ font-weight:600; overflow-wrap:break-word; min-width:0; flex:1 1 140px; }
+  .pulse-v[data-kind="ok"]{ color:var(--jade); }
+  .pulse-v[data-kind="wait"]{ color:#8A5A12; }
+  .pulse-v[data-kind="err"]{ color:var(--seal); }
+  @media (max-width:700px){ .job-pulse{ grid-template-columns:1fr; } }
+
+  .proc-summary{ display:flex; gap:14px; margin-top:22px; flex-wrap:wrap; }
+  .proc-stat{ flex:1 1 140px; min-width:0; background:var(--paper-raised); border:1px solid var(--line); border-radius:var(--radius); padding:16px 18px; }
+  .proc-stat .k{ font-family:'IBM Plex Mono', monospace; font-size:22px; font-weight:500; }
+  .proc-stat .l{ font-size:12px; color:var(--ink-soft); margin-top:3px; }
+
+  .overall-track{ height:8px; background:#E4E7E2; border-radius:99px; overflow:hidden; margin:20px 0 8px; }
+  .overall-fill{ height:100%; width:0%; background:linear-gradient(90deg, var(--ink), var(--jade)); border-radius:99px; transition:width .4s ease; }
+  .overall-label{ display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; font-size:12.5px; color:var(--ink-soft); }
+
+  .result-stats{
+    display:flex; gap:10px; margin-bottom:24px; flex-wrap:wrap;
+  }
+  .stat-chip{
+    border:1px solid var(--line); border-radius:var(--radius); padding:10px 16px;
+    background:var(--paper-raised); font-size:12.5px; color:var(--ink-soft);
+  }
+  .stat-chip b{ font-family:'IBM Plex Mono', monospace; color:var(--ink); font-size:13.5px; margin-right:6px; }
+
+  .result-actions{ display:flex; gap:14px; margin-bottom:26px; flex-wrap:wrap; }
+  .download-card{
+    flex:1 1 240px; border:1px solid var(--line); border-radius:var(--radius); padding:18px 20px;
+    display:flex; align-items:center; justify-content:space-between; background:var(--paper-raised);
+    min-width:0; gap:12px; flex-wrap:wrap;
+  }
+  .download-card .dl-name{ font-weight:700; font-size:14.5px; overflow-wrap:anywhere; }
+  .download-card .dl-desc{ font-size:12px; color:var(--ink-soft); margin-top:2px; }
+  .dl-btn{
+    min-width:44px; height:38px; padding:0 12px; border-radius:8px; background:var(--ink); color:#fff;
+    display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0;
+    border:none; font-size:13px; font-weight:600; text-decoration:none;
+  }
+  .dl-btn:hover{ background:#0F1730; }
+  .dl-btn:disabled{ opacity:.4; cursor:not-allowed; }
+
+  .terms-note{
+    display:flex; align-items:center; justify-content:space-between;
+    background:var(--jade-soft); border-radius:var(--radius); padding:15px 20px; font-size:13px; color:var(--jade);
+    gap:12px; flex-wrap:wrap;
+  }
+  .terms-note b{ font-family:'IBM Plex Mono', monospace; }
+
+  .glossary-toolbar{ display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; gap:12px; flex-wrap:wrap; }
+  .toolbar-actions{ display:flex; gap:10px; }
+  .add-term-row{ display:flex; gap:10px; margin-bottom:14px; flex-wrap:wrap; }
+  .add-term-row .text-input{ flex:1; min-width:140px; }
+
+  .ledger{ border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; }
+  .ledger-head, .ledger-row{
+    display:grid; grid-template-columns:1fr 22px 1fr 1.1fr 70px;
+    align-items:center;
+  }
+  .ledger-head{ background:#F5F6F3; padding:12px 20px; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft); font-weight:600; }
+  .ledger-row{ padding:15px 20px; border-top:1px solid var(--line); background:var(--paper-raised); font-size:13.5px; }
+  .ledger-row .seam-dot{ width:5px; height:5px; border-radius:50%; background:var(--line); justify-self:center; }
+  .ledger-row .src{ font-weight:600; overflow-wrap:break-word; min-width:0; }
+  .ledger-row .tgt{ color:var(--jade); font-weight:600; overflow-wrap:break-word; min-width:0; }
+  .ledger-row .note{ color:var(--ink-soft); font-size:12.5px; overflow-wrap:break-word; min-width:0; }
+  .tag-pill{ font-family:'IBM Plex Mono', monospace; font-size:10.5px; background:var(--paper); border:1px solid var(--line); border-radius:5px; padding:3px 8px; justify-self:start; color:var(--ink-soft); }
+
+  .error-banner{
+    background:#F4F4F1; border:1px solid var(--line); color:var(--ink);
+    border-radius:var(--radius); padding:16px 20px; font-size:13.5px; margin-bottom:22px;
+  }
+
+  footer.notes{ margin-top:32px; padding-top:16px; border-top:1px solid var(--line); font-size:12px; color:var(--ink-soft); display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+
+  .status-pill{
+    font-size:12.5px; font-weight:600; color:var(--ink-soft);
+    background:var(--paper-raised); border:1px solid var(--line);
+    border-radius:999px; padding:8px 14px; max-width:min(420px, 50vw);
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .status-pill[data-kind="ok"]{ color:var(--jade); border-color:#C5D9D2; background:var(--jade-soft); }
+  .status-pill[data-kind="run"]{ color:var(--ink); }
+  .status-pill[data-kind="err"]{ color:var(--seal); background:var(--seal-soft); border-color:#E8C9C4; }
+  .shell{
+    display:grid; grid-template-columns:92px minmax(0,1fr); gap:18px; align-items:start;
+  }
+  .rail{
+    position:sticky; top:16px; display:flex; flex-direction:column; gap:6px;
+  }
+  .rail-btn{
+    font-family:'Be Vietnam Pro', sans-serif; font-size:13px; font-weight:600;
+    color:var(--ink-soft); background:var(--paper-raised); border:1px solid var(--line);
+    border-radius:8px; padding:10px 8px; cursor:pointer; min-height:44px; text-align:center;
+  }
+  .rail-btn.active{ background:var(--ink); color:#fff; border-color:var(--ink); }
+  .rail-btn:not(.active):hover{ border-color:var(--ink); color:var(--ink); }
+  .workspace{
+    display:grid; grid-template-columns:minmax(0,1.45fr) minmax(260px,0.9fr);
+    gap:18px; align-items:start;
+  }
+  .workspace[hidden]{ display:none !important; }
+  .canvas{ min-width:0; }
+  .inspector{
+    background:var(--paper-raised); border:1px solid var(--line); border-radius:var(--radius);
+    padding:18px 16px; position:sticky; top:16px;
+  }
+  .inspector h2{ font-family:'Space Grotesk', sans-serif; font-size:15px; font-weight:600; margin-bottom:14px; }
+  .adv-box{ border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin:12px 0; background:#FAFAF8; }
+  .adv-box > summary{
+    cursor:pointer; font-size:13px; font-weight:600; color:var(--ink); list-style:none;
+    min-height:36px; display:flex; align-items:center;
+  }
+  .adv-box > summary::-webkit-details-marker{ display:none; }
+  .adv-box[open] > summary{ margin-bottom:10px; }
+  .settings-hint{ font-size:12.5px; color:var(--ink-soft); margin:8px 0 12px; line-height:1.45; }
+  .settings-hint a, .linkish{ color:var(--jade); cursor:pointer; text-decoration:underline; font-weight:600; }
+  .option-check{
+    display:flex; align-items:flex-start; gap:10px; min-height:44px;
+    padding:9px 0; color:var(--ink); font-size:13px; line-height:1.4;
+  }
+  .option-check input{ width:18px; height:18px; margin:1px 0 0; accent-color:var(--jade); flex:0 0 auto; }
+  .option-check span{ color:var(--ink-soft); }
+  .sheet-backdrop{
+    position:fixed; inset:0; background:rgba(26,36,64,.35); z-index:40;
+  }
+  .sheet{
+    position:fixed; top:0; right:0; bottom:0; width:min(420px, 100%);
+    background:var(--paper-raised); z-index:41; overflow:auto;
+    padding:24px 22px 40px; border-left:1px solid var(--line);
+    box-shadow:-12px 0 40px rgba(26,36,64,.12);
+  }
+  .sheet[hidden], .sheet-backdrop[hidden]{ display:none !important; }
+  .sheet h2{ font-family:'Space Grotesk', sans-serif; font-size:18px; margin-bottom:6px; }
+  .sheet p.sheet-sub{ font-size:13px; color:var(--ink-soft); margin-bottom:18px; }
+  .pdf-preview{
+    width:100%; height:min(62vh, 640px); border:1px solid var(--line);
+    border-radius:var(--radius); background:#F7F8F6; margin-bottom:18px;
+  }
+  .save-panel{
+    border:1px solid var(--line); border-radius:var(--radius); padding:16px 18px;
+    background:var(--paper-raised); margin-bottom:16px;
+  }
+  .save-panel h3{ font-size:15px; font-weight:700; margin-bottom:12px; }
+  .save-files{ display:flex; flex-direction:column; gap:10px; margin:12px 0; }
+  .save-file-row{ display:grid; grid-template-columns:1fr; gap:6px; }
+  .save-file-row label{ font-size:12px; font-weight:600; color:var(--ink-soft); }
+  .save-status{ font-size:13px; margin-top:10px; line-height:1.45; }
+  .save-status.ok{ color:var(--jade); }
+  .save-status.err{ color:var(--seal); }
+  .save-actions{ display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; }
+  .history-item{
+    background:var(--paper-raised); border:1px solid var(--line); border-radius:8px;
+    padding:14px 16px; margin-bottom:8px; cursor:pointer;
+    display:flex; justify-content:space-between; gap:12px; align-items:center;
+  }
+  .history-item:hover{ border-color:var(--ink); }
+  .history-item .h-name{ font-weight:600; overflow-wrap:anywhere; }
+  .history-item .h-meta{ font-size:12px; color:var(--ink-soft); margin-top:3px; }
+  .browser-dl{ margin-top:8px; }
+  .browser-dl summary{ cursor:pointer; font-size:13px; font-weight:600; color:var(--ink-soft); }
+
+  .auth-gate{
+    display:flex; align-items:center; justify-content:center; min-height:60vh;
+  }
+  .auth-box{ background:var(--paper-raised); border:1px solid var(--line); border-radius:var(--radius); padding:34px; width:360px; max-width:92vw; }
+  .auth-box h2{ font-family:'Space Grotesk', sans-serif; font-size:18px; margin-bottom:6px; }
+  .auth-box p{ font-size:13px; color:var(--ink-soft); margin-bottom:18px; }
+
+  @media (max-width:1024px){
+    .app{ padding:22px 18px 64px; }
+    .drop-side{ padding:24px 18px; }
+    .shell{ grid-template-columns:76px minmax(0,1fr); }
+  }
+  @media (max-width:900px){
+    .drop{
+      grid-template-columns:1fr;
+      min-height:0;
+    }
+    .drop-cta{
+      white-space:normal;
+      max-width:none;
+      width:calc(100% - 28px);
+      margin:10px 14px;
+    }
+    .workspace{ grid-template-columns:1fr; }
+    .inspector{ position:static; }
+    .pdf-preview{ height:50vh; }
+  }
+  @media (max-width:760px){
+    .app{ padding:16px 14px 48px; }
+    .topbar{ gap:10px; }
+    .shell{ grid-template-columns:1fr; }
+    .rail{ flex-direction:row; position:static; overflow-x:auto; }
+    .rail-btn{ flex:1 0 auto; padding:10px 14px; }
+    .status-pill{ max-width:100%; }
+    .path-row{ flex-wrap:wrap; }
+    .path-row .text-input{ flex:1 1 100%; }
+    .step-bar-track{ width:100%; }
+    .ledger-head, .ledger-row{ grid-template-columns:1fr 1fr; row-gap:4px; }
+    .ledger-head span:nth-child(2), .ledger-row .seam-dot, .ledger-head span:nth-child(5), .ledger-row .tag-pill{ display:none; }
+    .primary-btn, .ghost-btn{ width:100%; justify-content:center; }
+    .run-row{ flex-direction:column; align-items:stretch; }
+    .sheet{ width:100%; }
+  }
+  @media (max-width:420px){
+    .drop-lang{ font-size:18px; }
+    .chip{ padding:8px 12px; font-size:12.5px; }
+    .primary-btn, .ghost-btn, .drop-cta{ white-space:normal; }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app-root">
+  <div class="auth-gate" id="auth-gate" style="display:none;">
+    <div class="auth-box">
+      <h2 class="display">Cần mã truy cập</h2>
+      <p>Server này yêu cầu token. Nhập token để tiếp tục.</p>
+      <input class="text-input" id="auth-token" type="password" placeholder="Token">
+      <button class="primary-btn" id="auth-submit">Vào WebUI</button>
+    </div>
+  </div>
+
+  <div id="main-app">
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark"><span>EN</span><span>VI</span></div>
+      <div class="brand-text">
+        <div class="name display">ViPDFTranslate</div>
+        <div class="tag">Dịch PDF · Giữ nguyên bố cục</div>
+      </div>
+    </div>
+    <div class="status-pill" id="status-pill">Sẵn sàng</div>
+    <button type="button" class="ghost-btn" id="settings-open" style="min-width:auto; padding:10px 14px;">Cài đặt</button>
+  </div>
+
+  <div class="shell">
+  <nav class="rail" id="rail" aria-label="Chuyển màn hình">
+    <button type="button" class="rail-btn active" data-view="upload">Dịch</button>
+    <button type="button" class="rail-btn" data-view="history">Lịch sử</button>
+    <button type="button" class="rail-btn" data-view="glossary">Thuật ngữ</button>
+  </nav>
+
+  <div class="workspace" id="workspace-translate">
+    <div class="canvas">
+      <div class="view active" id="view-upload">
+        <h1 class="page-title">Tài liệu</h1>
+        <p class="page-sub">PDF có lớp chữ, tối đa 50MB / file, tối đa 10 file. Kết quả luôn là tiếng Việt.</p>
+        <div class="drop" id="dropzone" role="button" tabindex="0" aria-label="Chọn file PDF để dịch">
+          <div class="drop-side left">
+            <div class="drop-eyebrow">Ngôn ngữ gốc</div>
+            <div class="drop-lang" id="src-lang-label">English</div>
+            <div class="drop-hint">Kéo thả PDF vào đây, hoặc bấm để chọn file.</div>
+          </div>
+          <div class="drop-cta">Chọn file PDF</div>
+          <div class="drop-side right">
+            <div class="drop-eyebrow">Kết quả</div>
+            <div class="drop-lang">Tiếng Việt</div>
+            <div class="drop-hint">Bảng, hình và bố cục giữ nguyên vị trí gốc.</div>
+          </div>
+        </div>
+        <div class="file-list" id="file-list"></div>
+        <input type="file" id="file-input" accept=".pdf" multiple style="display:none;">
+      </div>
+
+  <!-- VIEW 2: PROCESSING -->
+  <div class="view" id="view-processing">
+    <h1 class="page-title" id="proc-title">Chưa bắt đầu dịch</h1>
+    <p class="page-sub" id="proc-sub">Chưa bắt đầu. Chọn PDF rồi bấm Bắt đầu dịch.</p>
+    <div class="live-now" id="live-now" hidden>
+      <span class="live-dot" aria-hidden="true"></span>
+      <span class="live-now-text" id="live-now-text">Đang tải file lên máy dịch…</span>
+      <span class="mono live-elapsed" id="live-elapsed">0s</span>
+    </div>
+    <div class="error-banner" id="proc-error" style="display:none;"></div>
+    <div class="overall-track"><div class="overall-fill" id="overall-fill"></div></div>
+    <div class="overall-label"><span id="overall-text">Chưa có tiến độ</span><span class="mono" id="overall-eta"></span></div>
+    <div class="proc-summary">
+      <div class="proc-stat"><div class="k mono" id="stat-pages">—</div><div class="l">Số trang</div></div>
+      <div class="proc-stat"><div class="k mono" id="stat-files">—</div><div class="l">File</div></div>
+      <div class="proc-stat"><div class="k mono" id="stat-terms">0</div><div class="l">Thuật ngữ</div></div>
+    </div>
+    <div class="file-list" id="proc-files" style="margin-top:16px;"></div>
+    <div style="margin-top:18px;"><button class="ghost-btn" id="cancel-btn" disabled>Huỷ dịch</button></div>
+    <details class="adv-box" id="proc-details" style="margin-top:16px;">
+      <summary>Chi tiết tiến độ</summary>
+    <div class="job-pulse" id="job-pulse">
+      <div class="pulse-row"><span class="pulse-k">File đang chạy</span><span class="pulse-v" id="pulse-file">—</span></div>
+      <div class="pulse-row"><span class="pulse-k">Dịch vụ</span><span class="pulse-v" id="pulse-service">—</span></div>
+      <div class="pulse-row"><span class="pulse-k">Job</span><span class="pulse-v" id="pulse-state" data-kind="">Chưa chạy</span></div>
+      <div class="pulse-row"><span class="pulse-k">Tín hiệu cuối</span><span class="pulse-v mono" id="pulse-signal">—</span></div>
+    </div>
+    <div class="pipeline" id="pipeline" style="margin-top:12px;">
+      <div class="step" data-step="1">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <div class="step-title">Phân tích bố cục</div>
+          <div class="step-desc" data-desc>Nhận diện văn bản, bảng biểu, hình ảnh</div>
+        </div>
+        <div class="step-status">Chưa tới</div>
+        <div class="step-bar-track"><div class="step-bar-fill"></div></div>
+      </div>
+      <div class="step" data-step="2">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <div class="step-title">Trích xuất văn bản</div>
+          <div class="step-desc" data-desc>Tách từng đoạn văn và vị trí chữ</div>
+        </div>
+        <div class="step-status">Chưa tới</div>
+        <div class="step-bar-track"><div class="step-bar-fill"></div></div>
+      </div>
+      <div class="step" data-step="3">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <div class="step-title">Dịch nội dung</div>
+          <div class="step-desc" id="translate-desc" data-desc>Gửi từng đoạn sang máy dịch</div>
+        </div>
+        <div class="step-status">Chưa tới</div>
+        <div class="step-bar-track"><div class="step-bar-fill"></div></div>
+      </div>
+      <div class="step" data-step="4">
+        <div class="step-num">4</div>
+        <div class="step-body">
+          <div class="step-title">Dựng lại PDF</div>
+          <div class="step-desc" data-desc>Ghép chữ Việt vào PDF rồi xuất file</div>
+        </div>
+        <div class="step-status">Chưa tới</div>
+        <div class="step-bar-track"><div class="step-bar-fill"></div></div>
+      </div>
+    </div>
+    </details>
+  </div>
+
+  <!-- VIEW 3: RESULT -->
+  <div class="view" id="view-result">
+    <h1 class="page-title" id="result-title">Chưa có bản dịch</h1>
+    <p class="page-sub" id="result-sub">Chưa có file dịch. Chọn PDF rồi bấm Bắt đầu dịch.</p>
+    <div id="error-banner" class="error-banner" style="display:none;"></div>
+    <div class="result-empty" id="result-empty">Kết quả hiện sau khi dịch xong.</div>
+    <iframe class="pdf-preview" id="preview-frame" hidden title="Xem trước PDF đã dịch"></iframe>
+    <div class="result-empty" id="preview-fallback" hidden>Không xem trước được file Word. Dùng Lưu kết quả bên dưới.</div>
+    <div class="result-stats" id="result-stats" style="display:none;"></div>
+    <div class="save-panel" id="save-panel" hidden></div>
+    <div class="result-actions" id="result-actions"></div>
+    <div class="terms-note" id="terms-note" style="display:none;">
+      <span>Đã tải <b id="terms-count">0</b> thuật ngữ từ bảng glossary.</span>
+      <span class="linkish" onclick="showView('glossary')">Xem thuật ngữ</span>
+    </div>
+    <div style="margin-top:18px;"><button class="ghost-btn" onclick="resetAll()">Dịch tài liệu khác</button></div>
+  </div>
+    </div>
+
+    <aside class="inspector" id="inspector">
+      <h2>Cấu hình</h2>
+      <div class="field-group">
+        <div class="field-label">Ngôn ngữ nguồn</div>
+        <div class="chip-row" id="lang-row">
+          <div class="chip selected" data-lang="en" role="button" tabindex="0">English</div>
+          <div class="chip" data-lang="zh" role="button" tabindex="0">Chinese</div>
+        </div>
+        <div class="glossary-hint" style="margin-top:6px;">Đích luôn là tiếng Việt.</div>
+      </div>
+      <div class="field-group">
+        <div class="field-label">Dịch vụ</div>
+        <div class="chip-row" id="service-row"></div>
+        <button type="button" class="ghost-btn" id="service-more" hidden style="margin-top:8px; width:100%;">Dịch vụ khác</button>
+        <div class="settings-hint" id="settings-hint" hidden></div>
+      </div>
+      <details class="adv-box" id="adv-box">
+        <summary>Tùy chọn thêm</summary>
+        <div class="field-group">
+          <div class="field-label">Chế độ trình bày</div>
+          <div class="chip-row" id="layout-mode-row">
+            <div class="chip selected" data-mode="strict" role="button" tabindex="0">Strict — giữ vị trí</div>
+            <div class="chip" data-mode="flow" role="button" tabindex="0">Flow — chữ đều</div>
+          </div>
+          <div class="glossary-hint" id="flow-note" style="display:none; margin-top:8px;">
+            Flow: chữ Việt cùng cỡ, không đè. File có thể dài hơn bản gốc. Word chỉ có ở Flow.
+          </div>
+        </div>
+        <div class="field-group">
+          <div class="field-label">Phạm vi trang</div>
+          <input class="text-input" id="pages-input" placeholder="VD: 1,2,5-10 — trống = cả file">
+        </div>
+        <div class="field-group">
+          <div class="field-label">Định dạng xuất</div>
+          <div class="chip-row">
+            <div class="chip selected" data-format="mono">PDF tiếng Việt</div>
+            <div class="chip selected" data-format="dual">PDF song ngữ</div>
+            <div class="chip" data-format="docx" id="docx-chip">Word (.docx)</div>
+          </div>
+          <div class="glossary-hint" id="docx-hint" style="display:none; margin-top:8px;">
+            Word là bản chảy, dễ sửa — không giữ toạ độ PDF. Cần Flow.
+          </div>
+        </div>
+        <div class="field-group">
+          <div class="field-label">Bố cục PDF</div>
+          <label class="option-check">
+            <input type="checkbox" id="preserve-graphics" checked>
+            <span>Giữ hình, vector và phần tử đồ họa</span>
+          </label>
+          <label class="option-check">
+            <input type="checkbox" id="preserve-table-lines" checked>
+            <span>Giữ đường kẻ bảng và đường vẽ không phải công thức</span>
+          </label>
+          <label class="option-check">
+            <input type="checkbox" id="formula-hints">
+            <span>Thêm gợi ý bảo toàn placeholder công thức (thử nghiệm)</span>
+          </label>
+          <div class="field-label" style="margin-top:8px;">Profile font bản dịch</div>
+          <select class="text-input" id="primary-font-family" aria-label="Profile font bản dịch">
+            <option value="">Tự động theo tài liệu</option>
+            <option value="sans-serif">Sans-serif</option>
+            <option value="serif">Serif</option>
+            <option value="script">Script / italic</option>
+          </select>
+          <div class="glossary-hint" style="margin-top:8px;">
+            Các tùy chọn này được chuyển thẳng đến engine PDF; app không tự đổi Strict/Flow.
+          </div>
+        </div>
+        <div class="field-group" style="margin-bottom:0;">
+          <div class="field-label">Bảng thuật ngữ</div>
+          <div class="glossary-drop" id="glossary-drop" role="button" tabindex="0" aria-label="Chọn file glossary CSV">
+            <span id="glossary-label"><span class="glossary-empty">CSV tuỳ chọn (cột source,target)</span></span>
+          </div>
+          <input type="file" id="glossary-input" accept=".csv" style="display:none;">
+          <div class="glossary-hint" id="glossary-hint" style="display:none;"></div>
+        </div>
+      </details>
+      <div class="field-group">
+        <div class="field-label">Thư mục lưu</div>
+        <div class="path-row">
+          <input class="text-input" id="save-dir" readonly placeholder="Chọn trước hoặc lúc lưu">
+          <button type="button" class="path-btn" id="save-dir-btn">Chọn</button>
+        </div>
+        <div class="path-hint" id="save-dir-status" role="status" aria-live="polite">Có thể chọn trước hoặc chọn lại sau khi dịch xong.</div>
+      </div>
+      <div class="cost-note" id="cost-note" style="margin-bottom:12px;">Chọn file để bắt đầu · <span class="mono" id="file-count">0 file</span></div>
+      <button class="primary-btn" id="start-btn" disabled style="width:100%;">Bắt đầu dịch</button>
+    </aside>
+  </div>
+
+  <div class="view" id="view-history">
+    <h1 class="page-title">Lịch sử</h1>
+    <p class="page-sub">Job trong phiên này. Tối đa 20, hết hạn sau 1 giờ khi đóng máy chủ.</p>
+    <div id="history-list"></div>
+  </div>
+
+  <!-- VIEW 4: GLOSSARY -->
+  <div class="view" id="view-glossary">
+    <h1 class="page-title">Bảng thuật ngữ</h1>
+    <p class="page-sub">Quản lý thuật ngữ để đảm bảo tính nhất quán trong các tài liệu pháp lý &amp; kỹ thuật.</p>
+
+    <div class="glossary-toolbar">
+      <input class="text-input" id="glossary-search" placeholder="Tìm thuật ngữ…" style="max-width:260px;">
+      <div class="toolbar-actions">
+        <button class="ghost-btn" onclick="document.getElementById('glossary-input').click()">Nhập CSV</button>
+        <button class="primary-btn" onclick="showView('upload')">+ Gắn vào bản dịch</button>
+      </div>
+    </div>
+    <div class="add-term-row" id="add-term-row">
+      <input class="text-input" id="term-src" placeholder="Nguồn (EN/ZH)">
+      <input class="text-input" id="term-tgt" placeholder="Tiếng Việt">
+      <input class="text-input" id="term-lng" placeholder="vi" style="max-width:90px;">
+      <button class="ghost-btn" id="term-add-btn" type="button">Thêm</button>
+    </div>
+
+    <div class="ledger" id="ledger">
+      <div class="ledger-head">
+        <span>Nguồn</span><span></span><span>Tiếng Việt</span><span>Ngôn ngữ</span><span>Nhãn</span>
+      </div>
+      <div class="ledger-empty" style="padding:30px; text-align:center; color:var(--ink-soft); font-size:13.5px; background:var(--paper-raised);">
+        Chưa có thuật ngữ nào. Nhập file CSV (cột <span class="mono">source,target,tgt_lng</span>).
+      </div>
+    </div>
+  </div>
+  </div>
+
+  <div class="sheet-backdrop" id="settings-backdrop" hidden></div>
+  <aside class="sheet" id="settings-sheet" hidden aria-label="Cài đặt dịch vụ">
+    <h2>Cài đặt dịch vụ</h2>
+    <p class="sheet-sub">API key, model và đường dẫn Ollama. Google Translate web / Bing không cần.</p>
+    <div class="cred-fields" id="cred-fields"></div>
+    <button type="button" class="primary-btn" id="settings-close" style="margin-top:18px;">Đóng</button>
+  </aside>
+
+  <footer class="notes">
+    <span>ViPDFTranslate — dịch PDF tiếng Anh / Trung sang tiếng Việt, giữ nguyên bố cục</span>
+    <span class="mono" id="footer-version">v0.1</span>
+  </footer>
+  </div>
+</div>
+
+<script>
+(function(){
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => document.querySelectorAll(s);
+
+  let meta = null;
+  let jobId = null;
+  let jobFiles = [];
+  let eventSource = null;
+  let currentFileIndex = 0;
+  let totalFiles = 0;
+  let glossaryRows = [];
+  let lastFinish = null;
+  let glossaryName = null;
+  let selectedLang = 'en';
+  let selectedService = 'google';
+  let selectedFormats = { mono: true, dual: true, docx: false };
+  let selectedLayoutMode = 'strict';
+  let progressStartedAt = 0;
+  let currentFilePages = 0;
+  let cancelRequested = false;
+  let inspectTimer = null;
+  let fileInspect = {};
+  let inspectErrors = [];
+  let authToken = localStorage.getItem('vipdf_token') || '';
+  let streamFinished = false;
+  let pollTimer = null;
+  let elapsedTimer = null;
+  let lastSignalAt = 0;
+  let lastDetailKey = '';
+
+  const STAGE_INFO = {
+    'Parse PDF and Create Intermediate Representation': { step: 1, label: 'Đọc PDF, tạo bản đồ trang', unit: 'trang' },
+    'DetectScannedFile': { step: 1, label: 'Kiểm tra PDF scan', unit: 'trang' },
+    'Parse Page Layout': { step: 1, label: 'Nhận diện bố cục trang', unit: 'trang' },
+    'Parse Table': { step: 2, label: 'Đọc bảng biểu', unit: 'bảng' },
+    'Parse Paragraphs': { step: 2, label: 'Tách đoạn văn', unit: 'đoạn' },
+    'Parse Formulas and Styles': { step: 2, label: 'Nhận công thức và kiểu chữ', unit: 'mục' },
+    'Automatic Term Extraction': { step: 3, label: 'Rút thuật ngữ', unit: 'thuật ngữ' },
+    'Translate Paragraphs': { step: 3, label: 'Dịch đoạn văn', unit: 'đoạn' },
+    'Typesetting': { step: 4, label: 'Sắp chữ tiếng Việt', unit: 'khối' },
+    'Add Fonts': { step: 4, label: 'Nhúng font', unit: 'font' },
+    'Generate drawing instructions': { step: 4, label: 'Vẽ lại trang PDF', unit: 'trang' },
+    'Subset font': { step: 4, label: 'Tối ưu font', unit: 'font' },
+    'Save PDF': { step: 4, label: 'Ghi file PDF', unit: 'file' },
+  };
+  const PAID_SERVICES = { deepl: true, openai: true, gemini: true };
+  const STEP_DEFAULT_DESC = {
+    1: 'Đọc PDF, nhận trang, bảng, hình',
+    2: 'Tách từng đoạn văn và vị trí chữ',
+    3: 'Gửi từng đoạn sang máy dịch',
+    4: 'Ghép chữ Việt vào PDF rồi xuất file',
+  };
+  let jobPhase = 'idle';
+  let procNames = [];
+  let serviceExpanded = false;
+  let lastSavedPath = '';
+  let saveDirPicking = false;
+  const SAVE_DIR_KEY = 'vipdf_save_dir';
+  const TRANSLATE_VIEWS = { upload: 1, processing: 1, result: 1 };
+
+  function stageInfo(name){
+    if (!name) return { step: 0, label: 'Đang xử lý', unit: 'mục' };
+    if (STAGE_INFO[name]) return STAGE_INFO[name];
+    const n = String(name).toLowerCase();
+    if (n.includes('layout') || n.includes('scanned') || n.includes('intermediate') || n.includes('parse pdf'))
+      return { step: 1, label: name, unit: 'trang' };
+    if (n.includes('paragraph') && n.includes('translate'))
+      return { step: 3, label: 'Dịch đoạn văn', unit: 'đoạn' };
+    if (n.includes('table') || n.includes('paragraph') || n.includes('formula') || n.includes('style'))
+      return { step: 2, label: name, unit: 'mục' };
+    if (n.includes('term'))
+      return { step: 3, label: 'Rút thuật ngữ', unit: 'thuật ngữ' };
+    if (n.includes('translate'))
+      return { step: 3, label: 'Dịch nội dung', unit: 'đoạn' };
+    if (n.includes('typeset') || n.includes('font') || n.includes('drawing') || n.includes('save pdf') || n.includes('subset'))
+      return { step: 4, label: name, unit: 'mục' };
+    return { step: 0, label: name, unit: 'mục' };
+  }
+
+  function showView(id){
+    if (id === 'result' && (jobPhase === 'uploading' || jobPhase === 'running')){
+      id = 'processing';
+    }
+    if (id === 'upload' && (jobPhase === 'uploading' || jobPhase === 'running')){
+      id = 'processing';
+    }
+    const target = $('#view-' + id);
+    if (!target) return;
+    $$('.view').forEach(v => v.classList.remove('active'));
+    target.classList.add('active');
+    const ws = $('#workspace-translate');
+    if (ws) ws.hidden = !TRANSLATE_VIEWS[id];
+    $$('#rail .rail-btn').forEach(b => {
+      const v = b.dataset.view;
+      const on = (v === 'upload' && TRANSLATE_VIEWS[id]) || v === id;
+      b.classList.toggle('active', on);
+    });
+    if (id === 'history') loadHistory();
+    syncNav();
+  }
+  window.showView = showView;
+
+  function syncProcessingChrome(){
+    const title = $('#proc-title');
+    const cancel = $('#cancel-btn');
+    const running = jobPhase === 'uploading' || jobPhase === 'running';
+    if (title){
+      if (running) title.textContent = 'Đang dịch tài liệu';
+      else if (jobPhase === 'done') title.textContent = 'Đã dịch xong';
+      else if (jobPhase === 'cancelled') title.textContent = 'Đã huỷ dịch';
+      else if (jobPhase === 'error') title.textContent = 'Dịch bị lỗi';
+      else title.textContent = 'Chưa bắt đầu dịch';
+    }
+    if (cancel){
+      cancel.disabled = !running || !jobId || streamFinished;
+      if (jobPhase === 'cancelled') cancel.textContent = 'Đã huỷ';
+      else if (running && cancelRequested) cancel.textContent = 'Đang huỷ…';
+      else cancel.textContent = 'Huỷ dịch';
+    }
+  }
+
+  function syncStatusPill(){
+    const el = $('#status-pill');
+    if (!el) return;
+    if (jobPhase === 'uploading' || jobPhase === 'running'){
+      el.textContent = 'Đang dịch';
+      el.dataset.kind = 'run';
+    } else if (jobPhase === 'done'){
+      el.textContent = 'Đã dịch xong';
+      el.dataset.kind = 'ok';
+    } else if (jobPhase === 'error'){
+      el.textContent = 'Lỗi';
+      el.dataset.kind = 'err';
+    } else if (jobPhase === 'cancelled'){
+      el.textContent = 'Đã huỷ';
+      el.dataset.kind = 'err';
+    } else {
+      el.textContent = 'Sẵn sàng';
+      el.dataset.kind = '';
+    }
+  }
+
+  function syncSettingsHint(){
+    const hint = $('#settings-hint');
+    if (!hint) return;
+    const eng = meta && (meta.engines || []).find(e => e.key === selectedService);
+    const needs = !!(eng && (eng.fields || []).length);
+    hint.hidden = !needs;
+    if (needs){
+      hint.innerHTML = 'Cần cấu hình ' + escapeHtml(eng.name) + '. <span class="linkish" id="open-settings-hint">Mở Cài đặt</span>';
+      const a = $('#open-settings-hint');
+      if (a) a.addEventListener('click', openSettings);
+    }
+  }
+
+  function syncNav(){
+    syncProcessingChrome();
+    syncStatusPill();
+    syncSettingsHint();
+    syncServiceChips();
+  }
+
+  function onChipActivate(el, fn){
+    if (!el || el.classList.contains('locked')) return;
+    el.setAttribute('role', 'button');
+    if (!el.hasAttribute('tabindex')) el.tabIndex = 0;
+    el.addEventListener('click', fn);
+    el.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); }
+    });
+  }
+
+  function setOverallText(p){
+    const el = $('#overall-text');
+    if (!el) return;
+    if (p == null || p <= 0) el.textContent = 'Chưa có tiến độ dịch';
+    else if (p >= 100) el.textContent = '100% — xong';
+    else el.textContent = p + '% công việc';
+  }
+
+  function setResultChrome(){
+    const title = $('#result-title');
+    const sub = $('#result-sub');
+    const empty = $('#result-empty');
+    if (jobPhase === 'done'){
+      if (title) title.textContent = 'Hoàn tất bản dịch';
+      if (empty) empty.style.display = 'none';
+    } else if (jobPhase === 'error'){
+      if (title) title.textContent = 'Không dịch được';
+      if (sub) sub.textContent = 'Job dừng vì lỗi. Xem thông báo bên dưới, rồi dịch lại từ bước Tải lên.';
+      if (empty) empty.style.display = 'none';
+    } else if (jobPhase === 'cancelled'){
+      if (title) title.textContent = 'Đã huỷ';
+      if (sub) sub.textContent = 'Bạn đã huỷ. File dịch chưa được tạo.';
+      if (empty) empty.style.display = 'none';
+    } else {
+      if (title) title.textContent = 'Chưa có bản dịch';
+      if (sub) sub.textContent = 'Chưa có file dịch. Tải PDF ở bước Tải lên rồi bấm Bắt đầu dịch.';
+      if (empty) empty.style.display = 'block';
+      const actions = $('#result-actions');
+      if (actions) actions.innerHTML = '';
+    }
+  }
+
+  function headers(extra){
+    const h = extra || {};
+    if (authToken) h['X-Auth-Token'] = authToken;
+    return h;
+  }
+
+  function withToken(url){
+    if (!authToken) return url;
+    return url + (url.indexOf('?') >= 0 ? '&' : '?') + 'access_token=' + encodeURIComponent(authToken);
+  }
+
+  async function init(){
+    let metaRes;
+    try {
+      metaRes = await fetch('/api/meta', { headers: headers() });
+    } catch(err){
+      alert('Không kết nối được máy chủ WebUI: ' + err.message);
+      return;
+    }
+    if (metaRes.status === 401){
+      $('#auth-gate').style.display = 'flex';
+      $('#main-app').style.display = 'none';
+      $('#auth-submit').addEventListener('click', submitAuth);
+      return;
+    }
+    if (!metaRes.ok){
+      alert('Không đọc được thông tin máy chủ (HTTP ' + metaRes.status + '). Thử tải lại trang.');
+      return;
+    }
+    meta = await metaRes.json();
+    $('#main-app').style.display = '';
+    $('#auth-gate').style.display = 'none';
+    $('#footer-version').textContent = 'v' + meta.version;
+
+    const row = $('#service-row');
+    row.innerHTML = '';
+    meta.engines.forEach(e => {
+      const chip = document.createElement('div');
+      chip.className = 'chip' + (e.key === meta.default_service ? ' selected' : '');
+      chip.dataset.service = e.key;
+      chip.textContent = e.name;
+      chip.title = e.description;
+      onChipActivate(chip, () => selectService(e.key));
+      row.appendChild(chip);
+    });
+    selectService(meta.default_service, true);
+    renderCredFields();
+
+    $('#lang-row').querySelectorAll('.chip:not(.locked)').forEach(chip => {
+      onChipActivate(chip, () => {
+        selectedLang = chip.dataset.lang;
+        $('#lang-row').querySelectorAll('.chip:not(.locked)').forEach(c => c.classList.remove('selected'));
+        chip.classList.add('selected');
+        $('#src-lang-label').textContent = selectedLang === 'en' ? 'English' : '中文';
+      });
+    });
+
+    $$('#inspector .chip[data-format]').forEach(chip => {
+      onChipActivate(chip, () => {
+        const fmt = chip.dataset.format;
+        if (fmt === 'docx' && selectedLayoutMode !== 'flow'){
+          const hint = $('#docx-hint');
+          if (hint) hint.style.display = '';
+          return;
+        }
+        selectedFormats[fmt] = !selectedFormats[fmt];
+        chip.classList.toggle('selected', selectedFormats[fmt]);
+        syncDocxHint();
+        updateStartBtn();
+      });
+    });
+
+    $$('#layout-mode-row .chip').forEach(chip => {
+      onChipActivate(chip, () => {
+        selectedLayoutMode = chip.dataset.mode;
+        $$('#layout-mode-row .chip').forEach(c => c.classList.toggle('selected', c === chip));
+        $('#flow-note').style.display = selectedLayoutMode === 'flow' ? '' : 'none';
+        if (selectedLayoutMode !== 'flow' && selectedFormats.docx){
+          selectedFormats.docx = false;
+          const dx = $('#docx-chip');
+          if (dx) dx.classList.remove('selected');
+        }
+        syncDocxHint();
+        updateStartBtn();
+      });
+    });
+
+    $('#glossary-drop').addEventListener('click', () => $('#glossary-input').click());
+    $('#glossary-drop').addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#glossary-input').click(); }
+    });
+    $('#glossary-input').addEventListener('change', onGlossaryFile);
+    const search = $('#glossary-search');
+    if (search) search.addEventListener('input', renderLedger);
+    const addBtn = $('#term-add-btn');
+    if (addBtn) addBtn.addEventListener('click', addGlossaryTerm);
+    syncDocxHint();
+    bindSaveAndSettings();
+    const savedDir = localStorage.getItem(SAVE_DIR_KEY);
+    if (savedDir && $('#save-dir')) $('#save-dir').value = savedDir;
+  }
+
+  function submitAuth(){
+    authToken = $('#auth-token').value.trim();
+    localStorage.setItem('vipdf_token', authToken);
+    init();
+  }
+
+  function selectService(key, quiet){
+    selectedService = key;
+    $$('#service-row .chip').forEach(c => c.classList.toggle('selected', c.dataset.service === key));
+    renderCredFields();
+    updateGlossaryHint();
+    syncServiceChips();
+    syncSettingsHint();
+    if (!quiet) updateStartBtn();
+    if (jobFiles.length) scheduleInspect();
+  }
+
+  function syncServiceChips(){
+    const primary = { google: 1, bing: 1 };
+    let extra = 0;
+    $$('#service-row .chip').forEach(c => {
+      const key = c.dataset.service;
+      const keep = primary[key] || key === selectedService || serviceExpanded;
+      c.style.display = keep ? '' : 'none';
+      if (!primary[key]) extra++;
+    });
+    const more = $('#service-more');
+    if (more){
+      more.hidden = extra === 0;
+      more.textContent = serviceExpanded ? 'Ẩn dịch vụ khác' : 'Dịch vụ khác';
+    }
+  }
+
+  function updateGlossaryHint(){
+    const eng = (meta.engines || []).find(e => e.key === selectedService);
+    const hint = $('#glossary-hint');
+    const glossaryActive = !!glossaryName;
+    if (eng && !eng.glossary && glossaryActive){
+      hint.style.display = 'block';
+      hint.style.opacity = '1';
+      hint.textContent = eng.name + ' không áp dụng glossary. Bỏ glossary hoặc chọn Gemini / OpenAI-compatible / Ollama.';
+    } else if (eng && !eng.glossary && !glossaryActive){
+      hint.style.display = 'block';
+      hint.style.opacity = '0.65';
+      hint.textContent = 'Glossary chỉ hoạt động với Gemini / OpenAI-compatible / Ollama.';
+    } else {
+      hint.style.display = 'none';
+      hint.style.opacity = '1';
+    }
+    updateStartBtn();
+  }
+
+  const CRED_STORE_KEY = 'vipdf_creds';
+  function loadStoredCreds(){
+    try { return JSON.parse(localStorage.getItem(CRED_STORE_KEY) || '{}') || {}; }
+    catch(e){ return {}; }
+  }
+  function saveStoredCreds(){
+    const stored = loadStoredCreds();
+    $$('#cred-fields .text-input').forEach(i => {
+      if (!i.dataset.field) return;
+      if (i.type === 'password') return;
+      stored[i.dataset.field] = i.value;
+    });
+    localStorage.setItem(CRED_STORE_KEY, JSON.stringify(stored));
+  }
+
+  function renderCredFields(){
+    const box = $('#cred-fields');
+    box.innerHTML = '';
+    box.classList.remove('show');
+    const eng = (meta.engines || []).find(e => e.key === selectedService);
+    if (!eng) return;
+    const fields = eng.fields || [];
+    const testable = !!eng.testable;
+    if (!fields.length && !testable) return;
+    box.classList.add('show');
+    const stored = loadStoredCreds();
+    fields.forEach(f => {
+      const label = document.createElement('div');
+      label.className = 'cred-label';
+      label.textContent = f.label + (f.secret ? ' *' : '');
+      box.appendChild(label);
+      if (f.kind === 'path'){
+        const row = document.createElement('div');
+        row.className = 'path-row';
+        const input = document.createElement('input');
+        input.className = 'text-input';
+        input.type = 'text';
+        input.placeholder = f.placeholder || ('Bấm để chọn ' + f.label);
+        input.dataset.field = f.key;
+        input.autocomplete = 'off';
+        input.spellcheck = false;
+        if (stored[f.key]) input.value = stored[f.key];
+        input.addEventListener('click', ev => {
+          ev.preventDefault();
+          pickPath('file', input);
+        });
+        input.addEventListener('keydown', ev => {
+          if (ev.key === 'Enter'){ ev.preventDefault(); pickPath('file', input); }
+        });
+        input.addEventListener('change', saveStoredCreds);
+        input.addEventListener('input', saveStoredCreds);
+        const fileBtn = document.createElement('button');
+        fileBtn.type = 'button';
+        fileBtn.className = 'path-btn';
+        fileBtn.textContent = 'Chọn file';
+        fileBtn.addEventListener('click', () => pickPath('file', input, fileBtn));
+        const folderBtn = document.createElement('button');
+        folderBtn.type = 'button';
+        folderBtn.className = 'path-btn';
+        folderBtn.textContent = 'Thư mục';
+        folderBtn.addEventListener('click', () => pickPath('folder', input, folderBtn));
+        row.appendChild(input);
+        row.appendChild(fileBtn);
+        row.appendChild(folderBtn);
+        box.appendChild(row);
+        const hint = document.createElement('div');
+        hint.className = 'path-hint';
+        hint.textContent = 'Bấm ô trống, Chọn file hoặc Thư mục để mở hộp thoại PATH trên máy.';
+        hint.dataset.defaultText = hint.textContent;
+        hint.setAttribute('role', 'status');
+        hint.setAttribute('aria-live', 'polite');
+        box.appendChild(hint);
+      } else {
+        const input = document.createElement('input');
+        input.className = 'text-input';
+        input.type = f.secret ? 'password' : 'text';
+        input.placeholder = f.placeholder || (f.label + (f.secret ? ' *' : ''));
+        input.dataset.field = f.key;
+        input.autocomplete = 'off';
+        if (!f.secret && stored[f.key]) input.value = stored[f.key];
+        input.addEventListener('change', saveStoredCreds);
+        input.addEventListener('input', saveStoredCreds);
+        box.appendChild(input);
+      }
+    });
+    if (selectedService === 'gemini' && eng.model_listing){
+      const row = document.createElement('div');
+      row.className = 'model-list-row';
+      const refresh = document.createElement('button');
+      refresh.type = 'button';
+      refresh.className = 'ghost-btn';
+      refresh.textContent = 'Lấy danh sách model';
+      refresh.setAttribute('aria-label', 'Lấy danh sách model Gemini');
+      refresh.addEventListener('click', () => loadGeminiModels(refresh));
+      const note = document.createElement('span');
+      note.className = 'test-status';
+      note.id = 'model-list-status';
+      note.textContent = 'Có thể nhập model ID thủ công.';
+      row.appendChild(refresh);
+      row.appendChild(note);
+      box.appendChild(row);
+    }
+    if (testable){
+      const row = document.createElement('div');
+      row.className = 'test-row';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ghost-btn test-btn';
+      btn.id = 'test-conn-btn';
+      btn.textContent = 'Test kết nối';
+      btn.addEventListener('click', testConnection);
+      const status = document.createElement('div');
+      status.className = 'test-status';
+      status.id = 'test-conn-status';
+      const picks = document.createElement('div');
+      picks.className = 'model-picks';
+      picks.id = 'model-picks';
+      row.appendChild(btn);
+      row.appendChild(status);
+      row.appendChild(picks);
+      box.appendChild(row);
+    }
+  }
+
+  function pickerError(data, fallback){
+    if (typeof data.detail === 'string') return data.detail;
+    if (data.detail && typeof data.detail.message === 'string') return data.detail.message;
+    return fallback;
+  }
+
+  async function pickPath(kind, input, activeButton){
+    const title = kind === 'folder'
+      ? 'Chọn thư mục Ollama'
+      : 'Chọn ollama.exe hoặc file model';
+    const row = input && input.closest('.path-row');
+    if (row && row.dataset.picking === '1') return;
+    const buttons = row ? Array.from(row.querySelectorAll('button')) : [];
+    const hint = row && row.nextElementSibling && row.nextElementSibling.classList.contains('path-hint')
+      ? row.nextElementSibling : null;
+    const idleText = activeButton ? activeButton.textContent : '';
+    if (row){ row.dataset.picking = '1'; row.setAttribute('aria-busy', 'true'); }
+    buttons.forEach(btn => { btn.disabled = true; });
+    if (activeButton) activeButton.textContent = 'Đang mở…';
+    if (hint){ hint.className = 'path-hint'; hint.textContent = 'Đang mở hộp thoại trên máy…'; }
+    try {
+      const res = await fetch('/api/pick-path', {
+        method: 'POST',
+        headers: headers({'Content-Type': 'application/json'}),
+        body: JSON.stringify({ kind: kind, title: title })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok){
+        if (hint){
+          hint.className = 'path-hint err';
+          hint.textContent = pickerError(data, 'Không mở được hộp thoại chọn PATH. Bạn vẫn có thể nhập đường dẫn thủ công.');
+        }
+        return;
+      }
+      if (data.cancelled || !data.path){
+        if (hint) hint.textContent = hint.dataset.defaultText || '';
+        return;
+      }
+      input.value = data.path;
+      saveStoredCreds();
+      const host = boxField('ollama_host');
+      if (host && !host.value.trim()){
+        host.value = 'http://localhost:11434';
+        saveStoredCreds();
+      }
+      const status = $('#test-conn-status');
+      if (status){
+        status.className = 'test-status';
+        status.textContent = 'Đã chọn PATH. Bấm Test kết nối để kiểm tra.';
+      }
+      if (hint){ hint.className = 'path-hint'; hint.textContent = 'Đã chọn đường dẫn trên máy.'; }
+    } catch(err){
+      if (hint){
+        hint.className = 'path-hint err';
+        hint.textContent = 'Không mở được hộp thoại chọn PATH: ' + err.message + '. Bạn vẫn có thể nhập đường dẫn thủ công.';
+      }
+    } finally {
+      if (row){ delete row.dataset.picking; row.removeAttribute('aria-busy'); }
+      buttons.forEach(btn => { btn.disabled = false; });
+      if (activeButton) activeButton.textContent = idleText;
+    }
+  }
+
+  function boxField(key){
+    return $('#cred-fields [data-field="' + key + '"]');
+  }
+
+  function openSettings(){
+    renderCredFields();
+    const sheet = $('#settings-sheet');
+    const back = $('#settings-backdrop');
+    if (sheet) sheet.hidden = false;
+    if (back) back.hidden = false;
+  }
+  function closeSettings(){
+    const sheet = $('#settings-sheet');
+    const back = $('#settings-backdrop');
+    if (sheet) sheet.hidden = true;
+    if (back) back.hidden = true;
+  }
+
+  async function pickSaveDir(){
+    if (saveDirPicking) return null;
+    saveDirPicking = true;
+    const buttons = [$('#save-dir-btn'), $('#save-panel-dir-btn')].filter(Boolean);
+    const statuses = [$('#save-dir-status'), $('#save-status')].filter(Boolean);
+    buttons.forEach(btn => {
+      btn.dataset.idleText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Đang mở…';
+      const row = btn.closest('.path-row');
+      if (row) row.setAttribute('aria-busy', 'true');
+    });
+    statuses.forEach(status => {
+      status.className = status.id === 'save-status' ? 'save-status' : 'path-hint';
+      status.textContent = 'Đang mở hộp thoại chọn thư mục trên máy…';
+    });
+    try {
+      const res = await fetch('/api/pick-path', {
+        method: 'POST',
+        headers: headers({'Content-Type': 'application/json'}),
+        body: JSON.stringify({ kind: 'folder', title: 'Chọn thư mục lưu bản dịch' })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok){
+        statuses.forEach(status => {
+          status.className = status.id === 'save-status' ? 'save-status err' : 'path-hint err';
+          status.textContent = pickerError(data, 'Không mở được hộp thoại chọn thư mục. Kiểm tra PowerShell rồi thử lại.');
+        });
+        return null;
+      }
+      if (data.cancelled || !data.path){
+        statuses.forEach(status => { status.textContent = ''; });
+        return null;
+      }
+      if ($('#save-dir')) $('#save-dir').value = data.path;
+      localStorage.setItem(SAVE_DIR_KEY, data.path);
+      const panelDir = $('#save-panel-dir');
+      if (panelDir) panelDir.value = data.path;
+      statuses.forEach(status => {
+        status.className = status.id === 'save-status' ? 'save-status ok' : 'path-hint';
+        status.textContent = 'Đã chọn thư mục lưu.';
+      });
+      return data.path;
+    } catch (err){
+      statuses.forEach(status => {
+        status.className = status.id === 'save-status' ? 'save-status err' : 'path-hint err';
+        status.textContent = 'Không mở được hộp thoại chọn thư mục: ' + err.message;
+      });
+      return null;
+    } finally {
+      saveDirPicking = false;
+      buttons.forEach(btn => {
+        btn.disabled = false;
+        btn.textContent = btn.dataset.idleText || 'Chọn';
+        delete btn.dataset.idleText;
+        const row = btn.closest('.path-row');
+        if (row) row.removeAttribute('aria-busy');
+      });
+    }
+  }
+
+  function bindSaveAndSettings(){
+    const more = $('#service-more');
+    if (more) more.addEventListener('click', () => {
+      serviceExpanded = !serviceExpanded;
+      syncServiceChips();
+    });
+    const openBtn = $('#settings-open');
+    const closeBtn = $('#settings-close');
+    const back = $('#settings-backdrop');
+    if (openBtn) openBtn.addEventListener('click', openSettings);
+    if (closeBtn) closeBtn.addEventListener('click', closeSettings);
+    if (back) back.addEventListener('click', closeSettings);
+    const dirBtn = $('#save-dir-btn');
+    if (dirBtn) dirBtn.addEventListener('click', pickSaveDir);
+  }
+
+  function defaultStem(srcName){
+    return String(srcName || 'translated').replace(/\.pdf$/i, '');
+  }
+
+  function variantFileName(stem, variant){
+    if (variant === 'mono') return stem + '.vi.pdf';
+    if (variant === 'dual') return stem + '.vi.dual.pdf';
+    if (variant === 'docx') return stem + '.vi.docx';
+    return stem;
+  }
+
+  function previewSrc(results){
+    const keys = Object.keys(results || {});
+    for (let i = 0; i < keys.length; i++){
+      const v = results[keys[i]];
+      if (v.mono) return { variant: 'mono', name: keys[i] };
+      if (v.dual) return { variant: 'dual', name: keys[i] };
+    }
+    return null;
+  }
+
+  async function saveCurrentResults(){
+    const status = $('#save-status');
+    const dest = (($('#save-panel-dir') && $('#save-panel-dir').value) || ($('#save-dir') && $('#save-dir').value) || '').trim();
+    if (!dest){
+      const picked = await pickSaveDir();
+      if (!picked){
+        return;
+      }
+    }
+    const destDir = (($('#save-panel-dir') && $('#save-panel-dir').value) || ($('#save-dir') && $('#save-dir').value) || '').trim();
+    const names = {};
+    $$('#save-panel [data-src]').forEach(block => {
+      const src = block.dataset.src;
+      const stem = (block.querySelector('[data-stem]') && block.querySelector('[data-stem]').value || defaultStem(src)).trim() || defaultStem(src);
+      const entry = {};
+      block.querySelectorAll('input[type="checkbox"][data-variant]').forEach(cb => {
+        if (cb.checked) entry[cb.dataset.variant] = variantFileName(stem, cb.dataset.variant);
+      });
+      if (Object.keys(entry).length) names[src] = entry;
+    });
+    if (!Object.keys(names).length){
+      if (status){ status.className = 'save-status err'; status.textContent = 'Chọn ít nhất một định dạng để lưu.'; }
+      return;
+    }
+    const overwrite = !!( $('#save-overwrite') && $('#save-overwrite').checked );
+    const saveBtn = $('#save-btn');
+    if (saveBtn && saveBtn.dataset.saving === '1') return;
+    if (saveBtn){
+      saveBtn.dataset.saving = '1';
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Đang lưu…';
+    }
+    if (status){ status.className = 'save-status'; status.textContent = 'Đang lưu…'; }
+    try {
+      const res = await fetch('/api/jobs/' + jobId + '/save', {
+        method: 'POST',
+        headers: headers({'Content-Type': 'application/json'}),
+        body: JSON.stringify({ dest_dir: destDir, names: names, overwrite: overwrite })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok){
+        if (status){ status.className = 'save-status err'; status.textContent = typeof data.detail === 'string' ? data.detail : 'Không lưu được file'; }
+        return;
+      }
+      const n = (data.saved || []).length;
+      lastSavedPath = (data.saved && data.saved[0] && data.saved[0].path) || destDir;
+      localStorage.setItem(SAVE_DIR_KEY, destDir);
+      if ($('#save-dir')) $('#save-dir').value = destDir;
+      const renamed = (data.saved || []).filter(s => s.action === 'renamed').length;
+      let msg = 'Đã lưu ' + n + ' file vào ' + destDir;
+      if (renamed) msg += ' · ' + renamed + ' file đổi tên vì trùng';
+      if (status){ status.className = 'save-status ok'; status.textContent = msg; }
+      const openBtn = $('#save-open-btn');
+      if (openBtn) openBtn.disabled = false;
+    } catch (err){
+      if (status){ status.className = 'save-status err'; status.textContent = 'Không lưu được: ' + err.message; }
+    } finally {
+      if (saveBtn){
+        delete saveBtn.dataset.saving;
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Lưu vào thư mục';
+      }
+    }
+  }
+
+  async function openSavedFolder(){
+    const dest = lastSavedPath || (($('#save-panel-dir') && $('#save-panel-dir').value) || '');
+    if (!dest) return;
+    try {
+      const res = await fetch('/api/open-path', {
+        method: 'POST',
+        headers: headers({'Content-Type': 'application/json'}),
+        body: JSON.stringify({ path: dest })
+      });
+      if (!res.ok){
+        const data = await res.json().catch(() => ({}));
+        alert(typeof data.detail === 'string' ? data.detail : 'Không mở được thư mục');
+      }
+    } catch (err){
+      alert('Không mở được thư mục: ' + err.message);
+    }
+  }
+
+  async function loadHistory(){
+    const box = $('#history-list');
+    if (!box) return;
+    box.innerHTML = '<div class="result-empty">Đang tải lịch sử…</div>';
+    try {
+      const res = await fetch('/api/jobs', { headers: headers() });
+      const data = await res.json().catch(() => ({}));
+      const jobs = data.jobs || [];
+      if (!jobs.length){
+        box.innerHTML = '<div class="result-empty">Chưa có job nào trong phiên này.</div>';
+        return;
+      }
+      box.innerHTML = '';
+      jobs.forEach(j => {
+        const row = document.createElement('div');
+        row.className = 'history-item';
+        const files = (j.files || []).join(', ') || 'Không tên';
+        let state = 'Đang chạy';
+        if (j.error) state = 'Lỗi';
+        else if (j.cancelled) state = 'Đã huỷ';
+        else if (j.done && j.has_results) state = 'Xong';
+        else if (j.done) state = 'Xong, không có file';
+        row.innerHTML = '<div><div class="h-name">' + escapeHtml(files) + '</div><div class="h-meta">'
+          + escapeHtml((j.service || '') + ' · ' + state) + '</div></div><span class="mono">' + escapeHtml(j.job_id.slice(0, 8)) + '</span>';
+        row.addEventListener('click', () => restoreHistoryJob(j.job_id));
+        box.appendChild(row);
+      });
+    } catch (err){
+      box.innerHTML = '<div class="result-empty">Không tải được lịch sử.</div>';
+    }
+  }
+
+  async function restoreHistoryJob(id){
+    try {
+      const res = await fetch(withToken('/api/jobs/' + id), { headers: headers() });
+      const st = await res.json().catch(() => ({}));
+      if (!res.ok){
+        alert(typeof st.detail === 'string' ? st.detail : 'Không mở được job');
+        return;
+      }
+      jobId = id;
+      lastFinish = null;
+      if (st.done && st.results && Object.keys(st.results).length){
+        jobPhase = 'done';
+        renderResults(st.results);
+        showView('result');
+      } else if (st.error){
+        jobPhase = 'error';
+        showError(st.error);
+      } else if (st.cancelled){
+        jobPhase = 'cancelled';
+        showError('Job đã huỷ.');
+      } else {
+        jobPhase = st.running ? 'running' : 'idle';
+        showView(st.running ? 'processing' : 'upload');
+      }
+    } catch (err){
+      alert('Không mở được job: ' + err.message);
+    }
+  }
+
+  async function loadGeminiModels(button){
+    const status = $('#model-list-status');
+    const key = boxField('gemini_api_key');
+    if (!key || !key.value.trim()){
+      if (status){ status.className = 'test-status err'; status.textContent = 'Nhập Gemini API key trước.'; }
+      return;
+    }
+    if (button){ button.disabled = true; button.textContent = 'Đang tải model…'; }
+    if (status){ status.className = 'test-status'; status.textContent = 'Đang lấy danh sách model…'; }
+    try {
+      const res = await fetch('/api/models', {
+        method: 'POST',
+        headers: headers({'Content-Type': 'application/json'}),
+        body: JSON.stringify({ service: 'gemini', fields: credValues() })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok){
+        if (status){ status.className = 'test-status err'; status.textContent = data.error || 'Không lấy được danh sách model Gemini.'; }
+        return;
+      }
+      renderModelPicks(data.models || []);
+      if (status){
+        status.className = 'test-status ok';
+        status.textContent = (data.models || []).length + ' model hỗ trợ generateContent.';
+      }
+    } catch(err){
+      if (status){ status.className = 'test-status err'; status.textContent = 'Không lấy được model: ' + err.message; }
+    } finally {
+      if (button){ button.disabled = false; button.textContent = 'Lấy danh sách model'; }
+    }
+  }
+
+  async function testConnection(){
+    const btn = $('#test-conn-btn');
+    const status = $('#test-conn-status');
+    const picks = $('#model-picks');
+    if (!btn || !status) return;
+    btn.disabled = true;
+    btn.textContent = 'Đang test…';
+    status.className = 'test-status';
+    status.textContent = 'Đang kiểm tra kết nối…';
+    if (picks) picks.innerHTML = '';
+    try {
+      const res = await fetch('/api/test-connection', {
+        method: 'POST',
+        headers: headers({'Content-Type': 'application/json'}),
+        body: JSON.stringify({ service: selectedService, fields: credValues() })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok){
+        status.className = 'test-status err';
+        status.textContent = typeof data.detail === 'string' ? data.detail : 'Không test được kết nối';
+        return;
+      }
+      const notes = (data.notes || []).filter(Boolean).join(' ');
+      if (data.ok){
+        status.className = 'test-status ok';
+        status.textContent = (data.message || 'Kết nối thành công') + (notes ? ' — ' + notes : '');
+      } else {
+        status.className = 'test-status err';
+        status.textContent = (data.error || 'Kết nối thất bại') + (notes ? ' — ' + notes : '');
+      }
+      renderModelPicks(data.models || []);
+    } catch(err){
+      status.className = 'test-status err';
+      status.textContent = 'Không test được kết nối: ' + err.message;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Test kết nối';
+    }
+  }
+
+  function renderModelPicks(models){
+    const picks = $('#model-picks');
+    if (!picks) return;
+    picks.innerHTML = '';
+    const fieldKey = selectedService === 'ollama' ? 'ollama_model'
+      : (selectedService === 'openai' ? 'openai_model'
+        : (selectedService === 'gemini' ? 'gemini_model' : ''));
+    if (!fieldKey || !models.length) return;
+    models.slice(0, 24).forEach(name => {
+      const chip = document.createElement('div');
+      chip.className = 'chip';
+      chip.textContent = name;
+      chip.title = 'Dùng model này';
+      chip.addEventListener('click', () => {
+        const input = boxField(fieldKey);
+        if (input){
+          input.value = name;
+          saveStoredCreds();
+        }
+        picks.querySelectorAll('.chip').forEach(c => c.classList.toggle('selected', c === chip));
+      });
+      picks.appendChild(chip);
+    });
+  }
+
+  function credValues(){
+    const out = {};
+    $$('#cred-fields .text-input').forEach(i => { if (i.value) out[i.dataset.field] = i.value; });
+    return out;
+  }
+
+  function syncDocxHint(){
+    const hint = $('#docx-hint');
+    const chip = $('#docx-chip');
+    if (hint){
+      hint.style.display = (selectedLayoutMode === 'flow' || selectedFormats.docx) ? '' : 'none';
+      if (selectedLayoutMode !== 'flow'){
+        hint.textContent = 'Xuất Word cần chế độ Flow (chữ đều, dễ sửa). Strict giữ vị trí PDF, không xuất .docx.';
+      } else {
+        hint.textContent = 'Word là bản chảy, dễ sửa trong Microsoft Word — không giữ toạ độ PDF gốc.';
+      }
+    }
+    if (chip){
+      chip.style.opacity = selectedLayoutMode === 'flow' ? '1' : '0.55';
+      chip.title = selectedLayoutMode === 'flow'
+        ? 'Xuất bản tiếng Việt .docx'
+        : 'Chọn Flow để xuất Word';
+    }
+  }
+
+  function updateStartBtn(){
+    const btn = $('#start-btn');
+    if (!btn) return;
+    const any = selectedFormats.mono || selectedFormats.dual || selectedFormats.docx;
+    const running = jobPhase === 'uploading' || jobPhase === 'running';
+    const eng = meta && (meta.engines || []).find(e => e.key === selectedService);
+    const glossaryBlocked = !!(glossaryRows.length && eng && !eng.glossary);
+    const inspectBlocked = inspectErrors.length > 0;
+    const ready = any && jobFiles.length > 0 && !running && !glossaryBlocked && !inspectBlocked;
+    btn.disabled = !ready;
+    if (running) btn.title = 'Đang dịch — đợi xong hoặc huỷ trước.';
+    else if (!jobFiles.length) btn.title = 'Chọn file PDF trước.';
+    else if (!any) btn.title = 'Chọn ít nhất một định dạng xuất (PDF hoặc Word).';
+    else if (glossaryBlocked) btn.title = 'Engine đang chọn không áp dụng glossary. Đổi dịch vụ hoặc bỏ glossary.';
+    else if (inspectBlocked) btn.title = inspectErrors[0];
+    else btn.title = 'Bắt đầu dịch';
+  }
+
+  function pagesInputOk(raw){
+    const s = (raw || '').trim();
+    if (!s) return true;
+    return s.split(',').every(part => {
+      part = part.trim();
+      if (!part) return false;
+      if (part.indexOf('-') >= 0){
+        const bits = part.split('-');
+        if (bits.length !== 2) return false;
+        const a = bits[0].trim(), b = bits[1].trim();
+        if (!a && !b) return false;
+        if (a && !/^\d+$/.test(a)) return false;
+        if (b && !/^\d+$/.test(b)) return false;
+        if (a && parseInt(a, 10) < 1) return false;
+        if (b && parseInt(b, 10) < 1) return false;
+        if (a && b && parseInt(a, 10) > parseInt(b, 10)) return false;
+        return true;
+      }
+      return /^\d+$/.test(part) && parseInt(part, 10) >= 1;
+    });
+  }
+
+  function fmtSize(bytes){
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1048576) return (bytes/1024).toFixed(0) + ' KB';
+    return (bytes/1048576).toFixed(1) + ' MB';
+  }
+
+  function renderFileList(){
+    const el = $('#file-list');
+    el.innerHTML = '';
+    jobFiles.forEach(f => {
+      const row = document.createElement('div');
+      row.className = 'file-item';
+      row.innerHTML = '<span class="fname">' + escapeHtml(f.name) + '</span><span class="fsize">' + fmtSize(f.size) + '</span>';
+      el.appendChild(row);
+    });
+    const countEl = $('#file-count');
+    if (countEl) countEl.textContent = jobFiles.length + (jobFiles.length === 1 ? ' file' : ' files');
+    inspectErrors = [];
+    updateStartBtn();
+    scheduleInspect();
+  }
+
+  function scheduleInspect(){
+    if (inspectTimer) clearTimeout(inspectTimer);
+    inspectTimer = setTimeout(inspectSelectedFiles, 250);
+  }
+
+  async function inspectSelectedFiles(){
+    const note = $('#cost-note');
+    if (!jobFiles.length){
+      inspectErrors = [];
+      note.innerHTML = 'Chọn file để bắt đầu · <span class="mono" id="file-count">0 file</span>';
+      updateStartBtn();
+      return;
+    }
+    try {
+      const fd = new FormData();
+      jobFiles.forEach(f => fd.append('files', f));
+      const res = await fetch('/api/inspect', { method: 'POST', body: fd, headers: headers() });
+      const data = await res.json().catch(() => ({}));
+      const items = data.files || [];
+      fileInspect = {};
+      let pages = 0, chars = 0, errors = [];
+      items.forEach(it => {
+        if (it.error){ errors.push(it.name + ': ' + it.error); return; }
+        fileInspect[it.name] = it;
+        pages += it.pages || 0;
+        chars += it.chars || 0;
+      });
+      inspectErrors = errors;
+      if (errors.length){
+        note.innerHTML = '<span>' + escapeHtml(errors[0]) + '</span>';
+        updateStartBtn();
+        return;
+      }
+      const paid = PAID_SERVICES[selectedService] ? ' · backend trả phí tính theo ký tự/token' : '';
+      const dense = pages >= 8 && pages > 0 && (chars / pages) >= 50;
+      const flowTip = (dense && selectedLayoutMode !== 'flow')
+        ? ' · tài liệu nhiều chữ: nên chọn Flow để chữ Việt đều, có thể xuất Word'
+        : (selectedService === 'google' || selectedService === 'bing'
+          ? ' · bản giao khách: Gemini / DeepL / OpenAI + glossary cho thuật ngữ'
+          : '');
+      note.innerHTML = '<span class="mono" id="file-count">' + jobFiles.length + (jobFiles.length === 1 ? ' file' : ' files') + '</span> · '
+        + pages + ' trang · ~' + chars.toLocaleString('vi-VN') + ' ký tự' + paid + flowTip;
+      updateStartBtn();
+    } catch (err){
+      inspectErrors = [];
+      note.innerHTML = '<span class="mono" id="file-count">' + jobFiles.length + (jobFiles.length === 1 ? ' file' : ' files') + '</span> đã chọn';
+      updateStartBtn();
+    }
+  }
+
+  function escapeHtml(s){
+    const div = document.createElement('div');
+    div.textContent = s;
+    return div.innerHTML;
+  }
+
+  const drop = $('#dropzone');
+  const fileInput = $('#file-input');
+  drop.addEventListener('click', () => fileInput.click());
+  drop.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
+  });
+  function acceptFiles(list){
+    const maxMb = (meta && meta.max_upload_mb) || 50;
+    const maxFiles = (meta && meta.max_files) || 10;
+    const pdfs = Array.from(list).filter(f => f.name.toLowerCase().endsWith('.pdf'));
+    if (!pdfs.length){ alert('Chỉ nhận file PDF.'); return; }
+    if (pdfs.length > maxFiles){ alert('Tối đa ' + maxFiles + ' file mỗi lần.'); return; }
+    for (const f of pdfs){
+      if (f.size === 0){ alert('File rỗng: ' + f.name); return; }
+      if (f.size > maxMb * 1024 * 1024){ alert('File quá ' + maxMb + 'MB: ' + f.name); return; }
+    }
+    jobFiles = pdfs;
+    renderFileList();
+  }
+  fileInput.addEventListener('change', () => {
+    acceptFiles(fileInput.files);
+    fileInput.value = '';
+  });
+  ['dragover','dragenter'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('dragover'); }));
+  ['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('dragover'); }));
+  drop.addEventListener('drop', e => {
+    acceptFiles(e.dataTransfer.files);
+  });
+
+  function onGlossaryFile(e){
+    const f = e.target.files[0];
+    if (!f) return;
+    glossaryName = f.name;
+    const reader = new FileReader();
+    reader.onload = () => parseGlossaryCsv(reader.result);
+    reader.readAsText(f, 'utf-8');
+    e.target.value = '';
+  }
+
+  function parseCsvLine(line){
+    const out = [];
+    let cur = '', q = false;
+    for (let i = 0; i < line.length; i++){
+      const c = line[i];
+      if (q){
+        if (c === '"'){ if (line[i+1] === '"'){ cur += '"'; i++; } else q = false; }
+        else cur += c;
+      } else if (c === '"') q = true;
+      else if (c === ','){ out.push(cur); cur = ''; }
+      else cur += c;
+    }
+    out.push(cur);
+    return out;
+  }
+
+  function parseGlossaryCsv(text){
+    const rows = [];
+    const lines = text.split(/\r?\n/).filter(l => l.trim());
+    const hasHeader = /source/i.test(lines[0] || '');
+    lines.slice(hasHeader ? 1 : 0).forEach(line => {
+      const parts = parseCsvLine(line);
+      if (parts.length >= 2) rows.push({ src: parts[0].trim(), tgt: parts[1].trim(), lng: (parts[2]||'').trim() });
+    });
+    glossaryRows = rows;
+    $('#glossary-label').innerHTML = '<b>' + escapeHtml(glossaryName) + '</b> đã tải lên · ' + rows.length + ' thuật ngữ. Ưu tiên áp dụng trong bản dịch.';
+    $('#stat-terms').textContent = rows.length;
+    renderLedger();
+    if (rows.length) $('#terms-note').style.display = 'flex', $('#terms-count').textContent = rows.length;
+    updateGlossaryHint();
+  }
+
+  function csvEscape(s){
+    const v = String(s == null ? '' : s);
+    if (/[",\n\r]/.test(v)) return '"' + v.replace(/"/g, '""') + '"';
+    return v;
+  }
+
+  function glossaryCsvBlob(){
+    const lines = ['source,target,tgt_lng'];
+    glossaryRows.forEach(r => {
+      lines.push([csvEscape(r.src), csvEscape(r.tgt), csvEscape(r.lng || 'vi')].join(','));
+    });
+    return new Blob([lines.join('\n')], { type: 'text/csv' });
+  }
+
+  function addGlossaryTerm(){
+    const src = ($('#term-src').value || '').trim();
+    const tgt = ($('#term-tgt').value || '').trim();
+    const lng = ($('#term-lng').value || 'vi').trim();
+    if (!src || !tgt){
+      alert('Nhập cả thuật ngữ nguồn và bản tiếng Việt.');
+      return;
+    }
+    glossaryRows.push({ src: src, tgt: tgt, lng: lng });
+    if (!glossaryName) glossaryName = 'glossary.csv';
+    $('#term-src').value = '';
+    $('#term-tgt').value = '';
+    $('#glossary-label').innerHTML = '<b>' + escapeHtml(glossaryName) + '</b> · ' + glossaryRows.length + ' thuật ngữ.';
+    $('#stat-terms').textContent = glossaryRows.length;
+    if (glossaryRows.length) $('#terms-note').style.display = 'flex', $('#terms-count').textContent = glossaryRows.length;
+    renderLedger();
+    updateGlossaryHint();
+  }
+
+  function renderLedger(){
+    const ledger = $('#ledger');
+    const head = ledger.querySelector('.ledger-head');
+    ledger.innerHTML = '';
+    ledger.appendChild(head);
+    const q = (($('#glossary-search') && $('#glossary-search').value) || '').trim().toLowerCase();
+    const rows = q
+      ? glossaryRows.filter(r => (r.src + ' ' + r.tgt).toLowerCase().indexOf(q) >= 0)
+      : glossaryRows;
+    if (!rows.length){
+      const empty = document.createElement('div');
+      empty.className = 'ledger-empty';
+      empty.style.cssText = 'padding:30px; text-align:center; color:var(--ink-soft); font-size:13.5px; background:var(--paper-raised);';
+      empty.innerHTML = glossaryRows.length
+        ? 'Không có thuật ngữ khớp từ khóa.'
+        : 'Chưa có thuật ngữ nào. Nhập CSV (cột <span class="mono">source,target,tgt_lng</span>) hoặc thêm thủ công.';
+      ledger.appendChild(empty);
+      return;
+    }
+    rows.forEach(r => {
+      const row = document.createElement('div');
+      row.className = 'ledger-row';
+      const tag = r.lng ? '<span class="tag-pill">' + escapeHtml(r.lng.toUpperCase()) + '</span>' : '<span class="tag-pill">—</span>';
+      row.innerHTML = '<span class="src">' + escapeHtml(r.src) + '</span><span class="seam-dot"></span><span class="tgt">' + escapeHtml(r.tgt) + '</span><span class="note"></span>' + tag;
+      ledger.appendChild(row);
+    });
+  }
+
+  async function startTranslation(){
+    const any = selectedFormats.mono || selectedFormats.dual || selectedFormats.docx;
+    if (!any || !jobFiles.length) return;
+    if (selectedFormats.docx && selectedLayoutMode !== 'flow'){
+      alert('Xuất Word cần chế độ Flow. Chọn Flow rồi bật Word (.docx).');
+      return;
+    }
+    const eng = meta && (meta.engines || []).find(e => e.key === selectedService);
+    if (glossaryRows.length && eng && !eng.glossary){
+      alert(eng.name + ' không áp dụng glossary. Chọn Gemini / OpenAI-compatible / Ollama, hoặc bỏ file glossary.');
+      return;
+    }
+    if (inspectErrors.length){
+      alert(inspectErrors[0]);
+      return;
+    }
+    const pagesVal = $('#pages-input').value.trim();
+    if (!pagesInputOk(pagesVal)){
+      alert('Phạm vi trang không hợp lệ. Dùng dạng 1,2,5-10 (để trống = toàn bộ).');
+      return;
+    }
+
+    const fd = new FormData();
+    jobFiles.forEach(f => fd.append('files', f));
+    fd.append('lang_in', selectedLang);
+    fd.append('service', selectedService);
+    fd.append('pages', pagesVal);
+    fd.append('no_mono', selectedFormats.mono ? 'false' : 'true');
+    fd.append('no_dual', selectedFormats.dual ? 'false' : 'true');
+    fd.append('layout_mode', selectedLayoutMode);
+    fd.append('export_docx', selectedFormats.docx ? 'true' : 'false');
+    fd.append('preserve_graphics', $('#preserve-graphics').checked ? 'true' : 'false');
+    fd.append('preserve_table_lines', $('#preserve-table-lines').checked ? 'true' : 'false');
+    fd.append('formula_hints', $('#formula-hints').checked ? 'true' : 'false');
+    fd.append('primary_font_family', $('#primary-font-family').value);
+    Object.entries(credValues()).forEach(([k,v]) => fd.append(k, v));
+    if (glossaryRows.length){
+      fd.append('glossary', glossaryCsvBlob(), glossaryName || 'glossary.csv');
+    }
+
+    const names = jobFiles.map(f => f.name);
+    procNames = names.slice();
+    jobPhase = 'uploading';
+    lastFinish = null;
+    streamFinished = false;
+    cancelRequested = false;
+    if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+    $('#start-btn').disabled = true;
+    $('#start-btn').textContent = 'Đang tải file…';
+    $('#error-banner').style.display = 'none';
+    const procErr0 = $('#proc-error');
+    if (procErr0) procErr0.style.display = 'none';
+    resetPipeline();
+    markActive(1);
+    const step1 = $('#pipeline [data-step="1"]');
+    if (step1){
+      step1.querySelector('.step-status').textContent = 'Đang làm';
+      const d1 = step1.querySelector('[data-desc]');
+      if (d1) d1.textContent = 'Đang tải PDF lên máy dịch';
+    }
+    $('#proc-sub').textContent = names.join(', ') + ' · đang tải lên';
+    const liveBox = $('#live-now');
+    if (liveBox) liveBox.hidden = false;
+    lastDetailKey = '';
+    setLiveNow('Đang tải file lên máy dịch. Chưa đọc nội dung PDF.');
+    updatePulse();
+    setOverallText(0);
+    progressStartedAt = Date.now();
+    startElapsed();
+    $('#cancel-btn').disabled = true;
+    $('#cancel-btn').textContent = 'Huỷ dịch';
+    currentFileIndex = 0;
+    totalFiles = names.length;
+    $('#stat-files').textContent = '0/' + totalFiles;
+    renderProcFiles();
+    showView('processing');
+
+    let res;
+    try {
+      res = await fetch('/api/translate', { method: 'POST', body: fd, headers: headers() });
+    } catch(err){
+      jobPhase = 'idle';
+      stopElapsed();
+      showView('upload');
+      $('#start-btn').textContent = 'Bắt đầu dịch';
+      updateStartBtn();
+      syncNav();
+      return alert('Không thể kết nối server: ' + err.message);
+    }
+    let data = {};
+    try { data = await res.json(); } catch(e){
+      jobPhase = 'idle';
+      stopElapsed();
+      showView('upload');
+      $('#start-btn').textContent = 'Bắt đầu dịch';
+      updateStartBtn();
+      syncNav();
+      return alert('Server trả về lỗi không đọc được. Thử lại.');
+    }
+    if (!res.ok) {
+      const detail = typeof data.detail === 'string' ? data.detail : 'Không tạo được job dịch';
+      jobPhase = 'idle';
+      stopElapsed();
+      showView('upload');
+      alert(detail);
+      $('#start-btn').textContent = 'Bắt đầu dịch';
+      updateStartBtn();
+      syncNav();
+      return;
+    }
+
+    jobId = data.job_id;
+    totalFiles = (data.files || names).length;
+    procNames = (data.files || names).slice();
+    jobPhase = 'running';
+    $('#proc-sub').textContent = procNames.join(', ') + ' · ' + (data.lang_in === 'en' ? 'English' : '中文') + ' → Tiếng Việt' + (data.layout_mode === 'flow' ? ' · chữ đều (Flow)' : ' · giữ vị trí');
+    setLiveNow('Đã nhận file. Đang mở PDF và đọc trang — chưa dịch đoạn văn.');
+    renderProcFiles();
+    updateStartBtn();
+    syncNav();
+    connectEvents();
+    pollJobUntilDone();
+  }
+  $('#start-btn').addEventListener('click', startTranslation);
+
+  function resetPipeline(){
+    $$('#pipeline .step').forEach(s => {
+      s.classList.remove('done','active');
+      s.querySelector('.step-status').textContent = 'Chưa tới';
+      const n = parseInt(s.dataset.step, 10);
+      const desc = s.querySelector('[data-desc]');
+      if (desc && STEP_DEFAULT_DESC[n]) desc.textContent = STEP_DEFAULT_DESC[n];
+      const bar = s.querySelector('.step-bar-fill');
+      if (bar) bar.style.width = '0%';
+    });
+    $('#overall-fill').style.width = '0%';
+    setOverallText(0);
+    $('#overall-eta').textContent = '';
+    $('#stat-pages').textContent = '—';
+    $('#stat-files').textContent = '—';
+    $('#error-banner').style.display = 'none';
+    const live = $('#live-now');
+    if (live) live.hidden = true;
+    setLiveNow('Đang tải file lên máy dịch…');
+  }
+
+  function startElapsed(){
+    stopElapsed();
+    const tick = () => {
+      if (!progressStartedAt) return;
+      const el = $('#live-elapsed');
+      if (el) el.textContent = fmtTime((Date.now() - progressStartedAt) / 1000);
+    };
+    tick();
+    elapsedTimer = setInterval(() => { tick(); updatePulse(); }, 1000);
+  }
+  function stopElapsed(){
+    if (elapsedTimer){ clearInterval(elapsedTimer); elapsedTimer = null; }
+  }
+  function setLiveNow(text){
+    const el = $('#live-now-text');
+    if (el) el.textContent = text;
+    noteSignal();
+  }
+
+  function serviceLabel(){
+    const map = { google: 'Google Translate web', bing: 'Bing', deepl: 'DeepL', gemini: 'Gemini API', openai: 'OpenAI-compatible', ollama: 'Ollama' };
+    return map[selectedService] || selectedService || '—';
+  }
+
+  function noteSignal(){
+    lastSignalAt = Date.now();
+    updatePulse();
+  }
+
+  function updatePulse(st){
+    const fileEl = $('#pulse-file');
+    const svcEl = $('#pulse-service');
+    const stateEl = $('#pulse-state');
+    const sigEl = $('#pulse-signal');
+    if (!stateEl) return;
+    const fileName = (st && st.current_file) || procNames[Math.max(0, currentFileIndex - 1)] || procNames[0] || '—';
+    if (fileEl) fileEl.textContent = fileName;
+    if (svcEl) svcEl.textContent = (st && st.service) ? (st.service.charAt(0).toUpperCase() + st.service.slice(1)) : serviceLabel();
+    const running = st && typeof st.running === 'boolean'
+      ? st.running
+      : (jobPhase === 'uploading' || jobPhase === 'running');
+    const silent = lastSignalAt ? (Date.now() - lastSignalAt) / 1000 : (st && st.silent_for) || 0;
+    if (jobPhase === 'error'){
+      stateEl.textContent = 'LỖI — job đã dừng';
+      stateEl.dataset.kind = 'err';
+    } else if (jobPhase === 'cancelled'){
+      stateEl.textContent = 'ĐÃ HUỶ';
+      stateEl.dataset.kind = 'err';
+    } else if (jobPhase === 'done'){
+      stateEl.textContent = 'XONG';
+      stateEl.dataset.kind = 'ok';
+    } else if (running){
+      if (silent >= 15){
+        stateEl.textContent = 'ĐANG CHẠY — im ' + Math.round(silent) + 's (đang gọi máy dịch, chưa có bước mới)';
+        stateEl.dataset.kind = 'wait';
+      } else {
+        stateEl.textContent = 'ĐANG CHẠY';
+        stateEl.dataset.kind = 'ok';
+      }
+    } else if (jobPhase === 'uploading' || jobPhase === 'running'){
+      stateEl.textContent = 'MẤT TÍN HIỆU — không hỏi được server';
+      stateEl.dataset.kind = 'err';
+    } else {
+      stateEl.textContent = 'Chưa chạy';
+      stateEl.dataset.kind = '';
+    }
+    if (sigEl){
+      if (!lastSignalAt) sigEl.textContent = 'Chưa có';
+      else sigEl.textContent = Math.max(0, Math.round((Date.now() - lastSignalAt) / 1000)) + ' giây trước';
+    }
+  }
+
+  function connectEvents(){
+    if (eventSource) eventSource.close();
+    streamFinished = false;
+    eventSource = new EventSource(withToken('/api/jobs/' + jobId + '/events'));
+    eventSource.onmessage = () => {};
+    eventSource.addEventListener('file_start', e => {
+      const d = JSON.parse(e.data);
+      currentFileIndex += 1;
+      currentFilePages = d.pages || (fileInspect[d.name] && fileInspect[d.name].pages) || 0;
+      if (d.glossary_terms != null) $('#stat-terms').textContent = d.glossary_terms;
+      $('#stat-files').textContent = currentFileIndex + '/' + totalFiles;
+      $('#translate-desc').textContent = 'File: ' + d.name;
+      if (currentFilePages) $('#stat-pages').textContent = String(currentFilePages);
+      setLiveNow('Bắt đầu file ' + d.name);
+      const box = $('#live-now');
+      if (box) box.hidden = false;
+      markProcFile(d.name, 'active');
+    });
+    eventSource.addEventListener('file_done', e => {
+      const d = JSON.parse(e.data);
+      markProcFile(d.name, 'done');
+      if (currentFileIndex < totalFiles) resetPipeline();
+    });
+    eventSource.addEventListener('event', e => {
+      const ev = JSON.parse(e.data);
+      handleBabeldocEvent(ev);
+    });
+    eventSource.addEventListener('done', e => {
+      const d = JSON.parse(e.data);
+      finishStream(d);
+    });
+    eventSource.addEventListener('ping', () => { updatePulse(); });
+    eventSource.onerror = () => {
+      if (streamFinished) return;
+      if (eventSource) eventSource.close();
+    };
+  }
+
+  function finishStream(d){
+    if (streamFinished) return;
+    streamFinished = true;
+    if (eventSource) eventSource.close();
+    if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+    stopElapsed();
+    const live = $('#live-now');
+    if (live) live.hidden = true;
+    if (d.error){ showError(d.error); return; }
+    if (d.cancelled){
+      jobPhase = 'cancelled';
+      showError('Bạn đã huỷ. File dịch chưa được tạo.');
+      return;
+    }
+    jobPhase = 'done';
+    setResultChrome();
+    renderResults(d.results || {});
+    showView('result');
+  }
+
+  async function pollJobUntilDone(){
+    pollTimer = null;
+    if (!jobId || streamFinished) return;
+    try {
+      const res = await fetch(withToken('/api/jobs/' + jobId), { headers: headers() });
+      if (res.status === 404){ showError('Không tìm thấy job. Thử dịch lại.'); return; }
+      const st = await res.json();
+      if (st.progress_detail){
+        const key = JSON.stringify(st.progress_detail);
+        if (key !== lastDetailKey){
+          lastDetailKey = key;
+          handleBabeldocEvent(st.progress_detail);
+        }
+      } else if (st.progress != null){
+        $('#overall-fill').style.width = st.progress + '%';
+        setOverallText(st.progress);
+      }
+      if (st.current_file){
+        $('#stat-files').textContent = Math.max(currentFileIndex, 1) + '/' + totalFiles;
+      }
+      updatePulse(st);
+      if (st.error){ finishStream({ error: st.error }); return; }
+      if (st.cancelled){ finishStream({ cancelled: true }); return; }
+      if (st.done){ finishStream({ results: st.results || {} }); return; }
+      if (st.running === false && (jobPhase === 'running' || jobPhase === 'uploading')){
+        finishStream({ error: 'Job đã dừng mà không có kết quả. Xem log cửa sổ CMD hoặc thử dịch lại.' });
+        return;
+      }
+    } catch (err){
+      updatePulse();
+    }
+    if (streamFinished) return;
+    pollTimer = setTimeout(pollJobUntilDone, 2000);
+  }
+
+  function handleBabeldocEvent(ev){
+    if (!ev || typeof ev !== 'object') return;
+    const t = ev.type;
+    if (t === 'progress_start' || t === 'progress_update' || t === 'progress_end'){
+      applyStageProgress(ev, t);
+    } else if (t === 'error'){
+      if (ev.error) showError(ev.error);
+    } else if (t === 'finish'){
+      $$('#pipeline .step').forEach(s => {
+        s.classList.add('done');
+        s.classList.remove('active');
+        const bar = s.querySelector('.step-bar-fill');
+        if (bar) bar.style.width = '100%';
+      });
+      $$('#pipeline .step .step-status').forEach(s => s.textContent = 'Xong');
+      $('#overall-fill').style.width = '100%';
+      setOverallText(100);
+      $('#overall-eta').textContent = '';
+      if (currentFilePages) $('#stat-pages').textContent = String(currentFilePages);
+      setLiveNow('Hoàn tất dịch file');
+      if (ev.translate_result && typeof ev.translate_result === 'object') lastFinish = ev.translate_result;
+    }
+  }
+
+  function applyStageProgress(ev, t){
+    const info = stageInfo(ev.stage);
+    const step = info.step;
+    const cur = Number(ev.stage_current);
+    const tot = Number(ev.stage_total);
+    const hasCounts = Number.isFinite(cur) && Number.isFinite(tot) && tot > 0;
+    const pct = hasCounts ? Math.min(100, Math.round(cur / tot * 100)) : (t === 'progress_end' ? 100 : null);
+    const part = (ev.total_parts > 1 && ev.part_index != null)
+      ? ('Phần ' + ev.part_index + '/' + ev.total_parts + ' · ')
+      : '';
+    const countText = hasCounts ? (cur + '/' + tot + ' ' + info.unit) : '';
+    const live = part + info.label + (countText ? (' · ' + countText) : '');
+
+    if (step){
+      if (t === 'progress_end' && !(step === 4 && ev.stage !== 'Save PDF')){
+        markDone(step);
+        const el = $('#pipeline [data-step="' + step + '"]');
+        const bar = el && el.querySelector('.step-bar-fill');
+        if (bar) bar.style.width = '100%';
+        el.querySelector('.step-status').textContent = 'Xong';
+      } else {
+        markActive(step);
+        const el = $('#pipeline [data-step="' + step + '"]');
+        const st = el.querySelector('.step-status');
+        st.textContent = hasCounts ? (cur + '/' + tot) : 'Đang làm';
+        const desc = el.querySelector('[data-desc]');
+        if (desc) desc.textContent = info.label + (countText ? (' · ' + countText) : '');
+        const bar = el.querySelector('.step-bar-fill');
+        if (bar && pct != null) bar.style.width = pct + '%';
+      }
+    }
+
+    if (live){
+      setLiveNow(live);
+      const box = $('#live-now');
+      if (box) box.hidden = false;
+    }
+
+    const overall = ev.overall_progress;
+    if (overall != null && overall !== ''){
+      const p = Math.max(0, Math.min(100, Math.round(Number(overall))));
+      if (Number.isFinite(p)){
+        $('#overall-fill').style.width = p + '%';
+        setOverallText(p);
+        if (p > 0 && p < 100 && progressStartedAt){
+          const elapsed = (Date.now() - progressStartedAt) / 1000;
+          const remain = elapsed * (100 - p) / p;
+          $('#overall-eta').textContent = 'còn ~' + fmtTime(remain);
+        }
+      }
+    }
+
+    if (info.unit === 'trang' && hasCounts){
+      $('#stat-pages').textContent = tot + (currentFilePages && currentFilePages !== tot ? (' / ' + currentFilePages) : '');
+    } else if (currentFilePages){
+      $('#stat-pages').textContent = String(currentFilePages);
+    }
+  }
+
+  function markActive(step){
+    $$('#pipeline .step').forEach(s => {
+      const n = parseInt(s.dataset.step, 10);
+      s.classList.toggle('done', n < step);
+      s.classList.toggle('active', n === step);
+      const st = s.querySelector('.step-status');
+      if (n < step) st.textContent = 'Xong';
+      else if (n === step && (st.textContent === 'Chưa tới' || st.textContent === 'Đang chờ'))
+        st.textContent = 'Đang làm';
+      else if (n > step && !s.classList.contains('done'))
+        st.textContent = 'Chưa tới';
+    });
+  }
+  function markDone(step){
+    const s = $('#pipeline [data-step="' + step + '"]');
+    if (!s) return;
+    s.classList.remove('active');
+    s.classList.add('done');
+    s.querySelector('.step-status').textContent = 'Xong';
+  }
+
+  function showError(msg){
+    streamFinished = true;
+    if (eventSource) eventSource.close();
+    if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+    stopElapsed();
+    const live = $('#live-now');
+    if (live) live.hidden = true;
+    const banner = $('#error-banner');
+    banner.style.display = 'block';
+    banner.textContent = msg;
+    const procErr = $('#proc-error');
+    if (procErr){ procErr.style.display = 'block'; procErr.textContent = msg; }
+    updatePulse();
+    if (jobPhase !== 'cancelled') jobPhase = 'error';
+    setResultChrome();
+    showView('result');
+    $('#start-btn').textContent = 'Bắt đầu dịch';
+    updateStartBtn();
+    syncNav();
+  }
+
+  function renderResults(results){
+    const actions = $('#result-actions');
+    if (actions) actions.innerHTML = '';
+    const panel = $('#save-panel');
+    const frame = $('#preview-frame');
+    const fallback = $('#preview-fallback');
+    let hasAny = false;
+    const keys = Object.keys(results || {});
+    keys.forEach(srcName => {
+      const variants = results[srcName];
+      if (variants.mono || variants.dual || variants.docx) hasAny = true;
+    });
+    if (!hasAny){
+      showError('Job kết thúc nhưng không có file kết quả. Thử lại hoặc kiểm tra log.');
+      return;
+    }
+
+    const prev = previewSrc(results);
+    if (frame){
+      if (prev){
+        frame.hidden = false;
+        frame.src = withToken('/api/jobs/' + jobId + '/download?variant=' + prev.variant + '&inline=1');
+        if (fallback) fallback.hidden = true;
+      } else {
+        frame.hidden = true;
+        frame.removeAttribute('src');
+        if (fallback) fallback.hidden = false;
+      }
+    }
+
+    const remembered = ($('#save-dir') && $('#save-dir').value) || localStorage.getItem(SAVE_DIR_KEY) || '';
+    if (panel){
+      panel.hidden = false;
+      let html = '<h3>Lưu kết quả</h3>';
+      html += '<div class="field-label">Thư mục</div><div class="path-row"><input class="text-input" id="save-panel-dir" readonly placeholder="Bấm Chọn thư mục"><button type="button" class="path-btn" id="save-panel-dir-btn">Chọn</button></div>';
+      html += '<div class="save-files">';
+      keys.forEach(srcName => {
+        const variants = results[srcName];
+        const stem = defaultStem(srcName);
+        html += '<div class="save-file-row" data-src="' + escapeHtml(srcName) + '">';
+        html += '<label>Tên file (không gồm đuôi) · ' + escapeHtml(srcName) + '</label>';
+        html += '<input class="text-input" data-stem value="' + escapeHtml(stem) + '">';
+        if (variants.mono) html += '<label><input type="checkbox" data-variant="mono" checked> PDF tiếng Việt · ' + escapeHtml(stem) + '.vi.pdf</label>';
+        if (variants.dual) html += '<label><input type="checkbox" data-variant="dual" checked> PDF song ngữ · ' + escapeHtml(stem) + '.vi.dual.pdf</label>';
+        if (variants.docx) html += '<label><input type="checkbox" data-variant="docx" checked> Word · ' + escapeHtml(stem) + '.vi.docx</label>';
+        html += '</div>';
+      });
+      html += '</div>';
+      html += '<label style="font-size:12.5px; color:var(--ink-soft);"><input type="checkbox" id="save-overwrite"> Ghi đè nếu trùng tên</label>';
+      html += '<div class="save-actions"><button type="button" class="primary-btn" id="save-btn">Lưu vào thư mục</button>';
+      html += '<button type="button" class="ghost-btn" id="save-open-btn" disabled>Mở thư mục</button></div>';
+      html += '<div class="save-status" id="save-status" role="status" aria-live="polite"></div>';
+      panel.innerHTML = html;
+      const dirInput = $('#save-panel-dir');
+      if (dirInput) dirInput.value = remembered;
+      const dirBtn = $('#save-panel-dir-btn');
+      if (dirBtn) dirBtn.addEventListener('click', pickSaveDir);
+      const saveBtn = $('#save-btn');
+      if (saveBtn) saveBtn.addEventListener('click', saveCurrentResults);
+      const openBtn = $('#save-open-btn');
+      if (openBtn) openBtn.addEventListener('click', openSavedFolder);
+    }
+
+    if (actions){
+      let dl = '<details class="browser-dl adv-box"><summary>Tải qua trình duyệt</summary>';
+      keys.forEach(srcName => {
+        const variants = results[srcName];
+        const stem = defaultStem(srcName);
+        if (variants.mono) dl += '<div class="download-card"><div><div class="dl-name">' + escapeHtml(stem + '.vi.pdf') + '</div><div class="dl-desc">PDF tiếng Việt</div></div><a class="dl-btn" href="' + withToken('/api/jobs/' + jobId + '/download?variant=mono') + '" target="_blank" rel="noopener">Tải</a></div>';
+        if (variants.dual) dl += '<div class="download-card"><div><div class="dl-name">' + escapeHtml(stem + '.vi.dual.pdf') + '</div><div class="dl-desc">' + (selectedLang === 'zh' ? 'Song ngữ Trung–Việt' : 'Song ngữ Anh–Việt') + '</div></div><a class="dl-btn" href="' + withToken('/api/jobs/' + jobId + '/download?variant=dual') + '" target="_blank" rel="noopener">Tải</a></div>';
+        if (variants.docx) dl += '<div class="download-card"><div><div class="dl-name">' + escapeHtml(stem + '.vi.docx') + '</div><div class="dl-desc">Word tiếng Việt</div></div><a class="dl-btn" href="' + withToken('/api/jobs/' + jobId + '/download?variant=docx') + '" target="_blank" rel="noopener">Tải</a></div>';
+      });
+      dl += '<div class="download-card"><div><div class="dl-name">Tải tất cả (.zip)</div><div class="dl-desc">PDF và Word (nếu có)</div></div><a class="dl-btn" href="' + withToken('/api/jobs/' + jobId + '/download') + '" target="_blank" rel="noopener">Tải</a></div>';
+      dl += '</details>';
+      actions.innerHTML = dl;
+    }
+
+    jobPhase = 'done';
+    setResultChrome();
+    $('#result-sub').textContent = keys.join(', ') + ' đã dịch xong. Chọn thư mục và tên file rồi lưu.';
+    renderStats(lastFinish);
+    $('#start-btn').textContent = 'Bắt đầu dịch';
+    updateStartBtn();
+    syncNav();
+  }
+
+  function renderStats(fin){
+    const box = $('#result-stats');
+    box.innerHTML = '';
+    if (!fin) return;
+    const chips = [];
+    if (fin.total_seconds != null) chips.push(['Thời gian', fmtTime(fin.total_seconds)]);
+    if (fin.total_valid_character_count != null) chips.push(['Ký tự đã dịch', fin.total_valid_character_count.toLocaleString('vi-VN')]);
+    if (fin.total_valid_text_token_count != null) chips.push(['Token', fin.total_valid_text_token_count.toLocaleString('vi-VN')]);
+    if (fin.peak_memory_usage != null) chips.push(['Bộ nhớ đỉnh', Math.round(fin.peak_memory_usage) + ' MB']);
+    if (!chips.length) return;
+    chips.forEach(([label, val]) => {
+      const c = document.createElement('div');
+      c.className = 'stat-chip';
+      c.innerHTML = '<b>' + val + '</b>' + label;
+      box.appendChild(c);
+    });
+    box.style.display = 'flex';
+  }
+
+  function fmtTime(sec){
+    if (sec < 60) return sec.toFixed(1) + 's';
+    const m = Math.floor(sec / 60), s = Math.round(sec % 60);
+    return m + 'm ' + s + 's';
+  }
+
+  function renderProcFiles(){
+    const el = $('#proc-files');
+    if (!el) return;
+    el.innerHTML = '';
+    (procNames || []).forEach(name => {
+      const row = document.createElement('div');
+      row.className = 'file-item';
+      row.dataset.name = name;
+      row.innerHTML = '<span class="fname">' + escapeHtml(name) + '</span><span class="fsize" data-st>Chờ</span>';
+      el.appendChild(row);
+    });
+  }
+
+  function markProcFile(name, state){
+    $$('#proc-files .file-item').forEach(row => {
+      if (row.dataset.name !== name) return;
+      const st = row.querySelector('[data-st]');
+      if (st) st.textContent = state === 'done' ? 'Xong' : 'Đang chạy';
+    });
+  }
+
+  $('#cancel-btn').addEventListener('click', async () => {
+    if (!jobId || streamFinished) return;
+    if (jobPhase !== 'uploading' && jobPhase !== 'running') return;
+    cancelRequested = true;
+    $('#cancel-btn').disabled = true;
+    $('#cancel-btn').textContent = 'Đang huỷ…';
+    setLiveNow('Đang huỷ job. Chờ máy dừng…');
+    try { await fetch(withToken('/api/jobs/' + jobId + '/cancel'), { method: 'POST', headers: headers() }); } catch(e){}
+  });
+
+  function resetAll(){
+    jobId = null;
+    jobFiles = [];
+    procNames = [];
+    lastFinish = null;
+    streamFinished = true;
+    cancelRequested = false;
+    inspectErrors = [];
+    jobPhase = 'idle';
+    lastSignalAt = 0;
+    lastDetailKey = '';
+    const procErr = $('#proc-error');
+    if (procErr) procErr.style.display = 'none';
+    if (eventSource) eventSource.close();
+    if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+    stopElapsed();
+    $('#start-btn').textContent = 'Bắt đầu dịch';
+    resetPipeline();
+    renderFileList();
+    setResultChrome();
+    const frame = $('#preview-frame');
+    if (frame){ frame.hidden = true; frame.removeAttribute('src'); }
+    const panel = $('#save-panel');
+    if (panel){ panel.hidden = true; panel.innerHTML = ''; }
+    const fallback = $('#preview-fallback');
+    if (fallback) fallback.hidden = true;
+    lastSavedPath = '';
+    showView('upload');
+    syncNav();
+  }
+  window.resetAll = resetAll;
+
+  $$('#rail .rail-btn').forEach(b => b.addEventListener('click', () => {
+    if (b.disabled) return;
+    let id = b.dataset.view;
+    if (id === 'upload'){
+      if (jobPhase === 'uploading' || jobPhase === 'running') id = 'processing';
+      else if (jobPhase === 'done' || jobPhase === 'error' || jobPhase === 'cancelled') id = 'result';
+    }
+    showView(id);
+  }));
+
+  syncNav();
+  init();
+})();
+</script>
+</body>
+</html>

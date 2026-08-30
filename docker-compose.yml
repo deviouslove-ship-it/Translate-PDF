@@ -1,0 +1,18 @@
+services:
+  vipdftranslate:
+    build: .
+    image: vipdftranslate:latest
+    container_name: vipdftranslate
+    ports:
+      - "7860:7860"
+    # Do not expose this port to the public internet without AUTH_FILE / --auth-file.
+    volumes:
+      - ./data/output:/app/output
+    environment:
+      # API keys — điền vào file .env (đã loại khỏi git) hoặc qua docker compose --env-file
+      # DEEPL_AUTH_KEY=
+      # OPENAI_API_KEY=
+      # OPENAI_MODEL=
+      # OLLAMA_HOST=http://host.docker.internal:11434
+      # XINERENCE_HOST=
+    restart: unless-stopped
